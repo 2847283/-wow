@@ -54,7 +54,9 @@
     "centerThreatRange": 1.0,
     "thinkIntervalEasy": 0.18,
     "thinkIntervalHard": 0.045,
-    "habitThreshold": 0.3,
+    "habitMinimumSamples": 9,
+    "habitRecentWindowSamples": 36,
+    "habitThreshold": 0.45,
     "habitOffset": 0.55,
     "highThreatY": 1.25,
     "highThreatOffsetEasy": 0.16,
@@ -88,6 +90,8 @@
     "skillHoldChanceHard": 0.72,
     "skillUseChanceEasy": 0.22,
     "skillUseChanceHard": 0.68,
+    "skillThreatDistance": 2.65,
+    "skillRepositionDistance": 1.45,
     "adaptationBannerSampleThreshold": 8,
     "adaptationBannerChancePerSecond": 0.08,
     "smashableYEasy": 1.55,
@@ -113,7 +117,41 @@
     "randomLiftChanceHard": 0.07,
     "homeX": 5.15,
     "clampInner": 0.85,
-    "clampBackMargin": 0.75
+    "clampBackMargin": 0.75,
+    "roleStyles": [
+      {
+        "code": "CORE",
+        "dropChanceMultiplier": 1.0,
+        "liftChanceMultiplier": 1.0,
+        "smashChanceMultiplier": 1.0,
+        "skillNearMultiplier": 1.15,
+        "skillRepositionMultiplier": 1.0
+      },
+      {
+        "code": "DASH",
+        "dropChanceMultiplier": 0.7,
+        "liftChanceMultiplier": 0.75,
+        "smashChanceMultiplier": 0.9,
+        "skillNearMultiplier": 0.85,
+        "skillRepositionMultiplier": 0.65
+      },
+      {
+        "code": "HEAVY",
+        "dropChanceMultiplier": 0.55,
+        "liftChanceMultiplier": 0.85,
+        "smashChanceMultiplier": 1.45,
+        "skillNearMultiplier": 1.15,
+        "skillRepositionMultiplier": 1.25
+      },
+      {
+        "code": "TRICK",
+        "dropChanceMultiplier": 1.65,
+        "liftChanceMultiplier": 1.2,
+        "smashChanceMultiplier": 0.72,
+        "skillNearMultiplier": 1.05,
+        "skillRepositionMultiplier": 1.0
+      }
+    ]
   },
   "network": {
     "defaultPort": 27777,
@@ -227,6 +265,22 @@
       "courtGlowAlpha": 0.34,
       "playerShadowWidth": 38.0,
       "playerShadowHeight": 10.0,
+      "playerShadowAlpha": 0.34,
+      "shadowMinScale": 0.56,
+      "shadowFullHeight": 1.8,
+      "shadowAirAlphaMultiplier": 0.48,
+      "idleBobPixels": 2.4,
+      "idleBobFrequency": 2.8,
+      "airborneScaleX": 0.96,
+      "airborneScaleY": 1.06,
+      "airborneTiltDegrees": 4.5,
+      "airborneFullTiltVelocity": 6.5,
+      "swingLeanDegrees": 8.0,
+      "swingScaleX": 1.04,
+      "swingScaleY": 0.96,
+      "swingForwardPixels": 5.0,
+      "skillPulseScale": 0.025,
+      "skillPulseFrequency": 9.0,
       "skillAuraWidth": 48.0,
       "skillAuraHeight": 14.0,
       "skillAuraAlpha": 0.32,

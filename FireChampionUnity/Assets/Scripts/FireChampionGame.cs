@@ -6,7 +6,6 @@ public sealed class FireChampionGame : MonoBehaviour
     private float CourtHalfWidth = 8.0f;
     private float GroundY = 0.0f;
     private float NetHeight = 1.25f;
-    private float NetWidth = 0.12f;
     private float Gravity = -9.4f;
     private float ShuttleDrag = 0.72f;
 
@@ -31,6 +30,7 @@ public sealed class FireChampionGame : MonoBehaviour
     private Texture2D discTexture;
     private FireChampionUiAssets uiAssets;
     private FireChampionCourtAssets courtAssets;
+    private FireChampionCharacterAssets characterAssets;
     private readonly PracticeDrillState practiceDrill = new PracticeDrillState();
     private readonly HitTimingFeedback hitTimingFeedback = new HitTimingFeedback();
     private readonly PracticeSessionStats practiceSessionStats = new PracticeSessionStats();
@@ -70,6 +70,7 @@ public sealed class FireChampionGame : MonoBehaviour
     private bool qaFreezeMatch;
     private bool qaAutoPlay;
     private bool qaSuppressProfileSave;
+    private bool qaShowTutorialCoachWhileFrozen;
     private float sandboxBallSpeed = 1.0f;
     private float sandboxEnergy = 1.0f;
     private float courtPhase;
@@ -81,21 +82,15 @@ public sealed class FireChampionGame : MonoBehaviour
     private Vector2 settingsScroll;
     private Vector2 practiceToolsScroll;
     private Vector2 tournamentPanelScroll;
-    private int tutorialStep;
-    private int tutorialLeftHits;
-    private int tutorialSkillBaseline;
-    private float tutorialStepTimer;
-    private string tutorialRecoveryHint = "";
-    private string tutorialFailureReason = "";
+    private readonly TutorialProgressTracker tutorialProgress = new TutorialProgressTracker();
+    private readonly FireChampionNetworkMatchSync networkMatchSync = new FireChampionNetworkMatchSync();
     private float networkJumpPulseTimer;
     private float networkSwingPulseTimer;
     private float networkSkillPulseTimer;
-    private bool tutorialMoved;
-    private bool tutorialJumped;
-    private ShotType tutorialLastLeftShot = ShotType.Flat;
 
     private void Awake()
     {
+        QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = 60;
         Application.runInBackground = true;
         DontDestroyOnLoad(gameObject);
@@ -105,6 +100,7 @@ public sealed class FireChampionGame : MonoBehaviour
         discTexture = FireChampionGuiDrawing.CreateDiscTexture(96);
         uiAssets = FireChampionUiAssets.Load();
         courtAssets = FireChampionCourtAssets.Load();
+        characterAssets = FireChampionCharacterAssets.Load();
         balance = FireChampionBalanceConfig.Load();
         gameplay = balance.gameplay;
         ApplyGameplayTuning();
@@ -120,12 +116,16 @@ public sealed class FireChampionGame : MonoBehaviour
         profile = ProfileStore.Load();
         NormalizeProfile();
         ApplyQaCourtOverride(FireChampionQaLaunch.CourtIndexFromCommandLine());
+        ApplyQaRoleOverride(FireChampionQaLaunch.LeftRoleIndexFromCommandLine(), FireChampionQaLaunch.RightRoleIndexFromCommandLine());
         rules = balance.StandardRules();
         network = new DirectIpSession(balance.network.pingIntervalSeconds, balance.network.pingRetrySeconds);
         StartMatch(GameMode.QuickAi);
         screen = ScreenState.MainMenu;
         ApplyQaLaunch(FireChampionQaLaunch.FromCommandLine());
         ApplyQaCapture(FireChampionQaCapture.FromCommandLine());
+        ApplyQaPerformance(FireChampionQaPerformance.FromCommandLine());
+        ApplyQaSettingsSaveReload(FireChampionSettingsSaveReloadQa.FromCommandLine());
+        ApplyQaAutoMatchStability(FireChampionAutoMatchStabilityQa.FromCommandLine());
     }
 
     private void ApplyGameplayTuning()
@@ -133,11 +133,36 @@ public sealed class FireChampionGame : MonoBehaviour
         CourtHalfWidth = gameplay.court.courtHalfWidth;
         GroundY = gameplay.court.groundY;
         NetHeight = gameplay.court.netHeight;
-        NetWidth = gameplay.court.netWidth;
         Gravity = gameplay.court.gravity;
         ShuttleDrag = gameplay.court.shuttleDrag;
         sandboxBallSpeed = gameplay.practice.defaultBallSpeed;
         sandboxEnergy = gameplay.practice.defaultEnergyMultiplier;
+    }
+
+    private void ApplyQaRoleOverride(int leftRoleIndex, int rightRoleIndex)
+    {
+        if (profile == null || roster == null || roster.Length == 0)
+        {
+            return;
+        }
+
+        bool applied = false;
+        if (leftRoleIndex >= 0)
+        {
+            profile.selectedLeftCharacter = Mathf.Clamp(leftRoleIndex, 0, roster.Length - 1);
+            applied = true;
+        }
+
+        if (rightRoleIndex >= 0)
+        {
+            profile.selectedRightCharacter = Mathf.Clamp(rightRoleIndex, 0, roster.Length - 1);
+            applied = true;
+        }
+
+        if (applied)
+        {
+            qaSuppressProfileSave = true;
+        }
     }
 
     private void OnDestroy()
@@ -173,6 +198,15 @@ public sealed class FireChampionGame : MonoBehaviour
 
         if (screen != ScreenState.Playing)
         {
+            if (screen == ScreenState.Summary && mode == GameMode.NetworkClient)
+            {
+                network.Tick();
+                if (network.IsConnected)
+                {
+                    ReceiveNetworkSnapshot();
+                }
+            }
+
             return;
         }
 
@@ -259,7 +293,7 @@ public sealed class FireChampionGame : MonoBehaviour
             DrawGameWorld();
             if (screen == ScreenState.Summary)
             {
-                FireChampionOverlayRenderer.DrawSummaryBackdrop(pixel, lastMatchPlayerWon);
+                FireChampionSummaryRenderer.DrawBackdrop(pixel, lastMatchPlayerWon);
             }
             else
             {
@@ -289,6 +323,8 @@ public sealed class FireChampionGame : MonoBehaviour
                 DrawSummary();
                 break;
         }
+
+        FireChampionQaCapture.NotifyGuiRepaintComplete();
     }
 
     private void HandleScreenEntry()
@@ -322,13 +358,20 @@ public sealed class FireChampionGame : MonoBehaviour
 
         if (qaScreen == FireChampionQaScreen.Settings)
         {
-            screen = ScreenState.Settings;
+            PrepareQaSettings(FireChampionQaLaunch.SettingsStateFromCommandLine());
             return;
         }
 
         if (qaScreen == FireChampionQaScreen.Network)
         {
             screen = ScreenState.Network;
+            return;
+        }
+
+        if (qaScreen == FireChampionQaScreen.LocalPvp)
+        {
+            StartMatch(GameMode.LocalPvp);
+            PrepareQaLocalPvp();
             return;
         }
 
@@ -341,11 +384,19 @@ public sealed class FireChampionGame : MonoBehaviour
         if (qaScreen == FireChampionQaScreen.Tutorial)
         {
             StartMatch(GameMode.Tutorial);
+            PrepareQaTutorialStep(FireChampionQaLaunch.TutorialStepIndexFromCommandLine());
             return;
         }
 
         if (qaScreen == FireChampionQaScreen.Tournament)
         {
+            FireChampionQaTournamentState tournamentState = FireChampionQaLaunch.TournamentStateFromCommandLine();
+            if (tournamentState == FireChampionQaTournamentState.ResumeMenu || tournamentState == FireChampionQaTournamentState.RestartConfirm)
+            {
+                PrepareQaTournamentMenu(tournamentState == FireChampionQaTournamentState.RestartConfirm);
+                return;
+            }
+
             tournamentRound = Mathf.Clamp(tournamentRound, 0, TournamentProgression.RoundCount - 1);
             StartMatch(GameMode.Tournament);
             return;
@@ -361,6 +412,12 @@ public sealed class FireChampionGame : MonoBehaviour
         if (qaScreen == FireChampionQaScreen.Summary)
         {
             PrepareQaSummary(FireChampionQaLaunch.SummaryVariantFromCommandLine());
+            return;
+        }
+
+        if (qaScreen == FireChampionQaScreen.PlayedSummary)
+        {
+            PrepareQaPlayedSummary(FireChampionQaLaunch.SummaryVariantFromCommandLine());
             return;
         }
 
@@ -388,6 +445,12 @@ public sealed class FireChampionGame : MonoBehaviour
         if (qaScreen == FireChampionQaScreen.NetworkWaiting)
         {
             StartMatch(GameMode.NetworkHost);
+            return;
+        }
+
+        if (qaScreen == FireChampionQaScreen.NetworkConnected)
+        {
+            PrepareQaNetworkConnected();
         }
     }
 
@@ -409,7 +472,49 @@ public sealed class FireChampionGame : MonoBehaviour
         }
 
         qaSuppressProfileSave = true;
+        Texture2D qaCourtTexture = courtAssets == null || profile == null
+            ? null
+            : courtAssets.Background(profile.selectedCourt);
+        Debug.Log(
+            "Fire Champion QA capture state: court=" + (profile == null ? -1 : profile.selectedCourt) +
+            ", backgroundLoaded=" + (qaCourtTexture != null) +
+            ", background=" + (qaCourtTexture == null ? "none" : qaCourtTexture.name));
         StartCoroutine(FireChampionQaCapture.CaptureAndMaybeQuit(config));
+    }
+
+    private void ApplyQaPerformance(FireChampionQaPerformanceConfig config)
+    {
+        if (config == null || !config.IsRequested)
+        {
+            return;
+        }
+
+        qaSuppressProfileSave = true;
+        StartCoroutine(FireChampionQaPerformance.RunAndMaybeQuit(config));
+    }
+
+    private void ApplyQaSettingsSaveReload(FireChampionSettingsSaveReloadQaConfig config)
+    {
+        if (config == null || !config.IsRequested)
+        {
+            return;
+        }
+
+        qaSuppressProfileSave = true;
+        StartCoroutine(FireChampionSettingsSaveReloadQa.RunAndMaybeQuit(config));
+    }
+
+    private void ApplyQaAutoMatchStability(FireChampionAutoMatchStabilityQaConfig config)
+    {
+        if (config == null || !config.IsRequested)
+        {
+            return;
+        }
+
+        qaSuppressProfileSave = true;
+        StartMatch(GameMode.QuickAi);
+        PrepareQaAutoMatch();
+        StartCoroutine(FireChampionAutoMatchStabilityQa.RunAndMaybeQuit(config, CaptureAutoMatchStabilitySample));
     }
 
     private void PrepareQaSummary(FireChampionQaSummaryVariant variant)
@@ -461,13 +566,83 @@ public sealed class FireChampionGame : MonoBehaviour
         screen = ScreenState.Summary;
     }
 
+    private void PrepareQaPlayedSummary(FireChampionQaSummaryVariant variant)
+    {
+        bool tournamentFinal = variant == FireChampionQaSummaryVariant.TournamentFinalWin;
+        bool playerWon = variant != FireChampionQaSummaryVariant.Loss;
+        if (tournamentFinal)
+        {
+            tournamentRound = TournamentProgression.RoundCount - 1;
+            profile.StartTournamentRun(TournamentProgression.RoundCount);
+            profile.SetTournamentResumeRound(tournamentRound, TournamentProgression.RoundCount);
+            StartMatch(GameMode.Tournament);
+        }
+        else
+        {
+            StartMatch(GameMode.QuickAi);
+        }
+
+        qaFreezeMatch = true;
+        waitingForServe = false;
+        paused = false;
+        leftScore = playerWon ? Mathf.Max(0, rules.pointsToWin - 1) : Mathf.Max(0, rules.pointsToWin - 2);
+        rightScore = playerWon ? Mathf.Max(0, rules.pointsToWin - 2) : Mathf.Max(0, rules.pointsToWin - 1);
+        leftGames = tournamentFinal ? 1 : 0;
+        rightGames = 0;
+        lastHitter = playerWon ? Side.Left : Side.Right;
+        shuttle.position = playerWon ? new Vector2(1.8f, 0.62f) : new Vector2(-1.8f, 0.62f);
+        shuttle.velocity = playerWon ? new Vector2(3.2f, -2.2f) : new Vector2(-3.2f, -2.2f);
+        stats.rallyHits = 6;
+        stats.longestRally = 6;
+        stats.smashes = 2;
+        stats.skillsUsed = 1;
+        stats.errors = 2;
+        ScorePoint(playerWon ? Side.Left : Side.Right, tournamentFinal ? "QA 锦标赛冠军赛点" : "QA 真实流程赛点");
+        qaFreezeMatch = true;
+    }
+
+    private void PrepareQaTournamentMenu(bool showRestartConfirm)
+    {
+        profile.StartTournamentRun(TournamentProgression.RoundCount);
+        profile.SetTournamentResumeRound(Mathf.Min(1, TournamentProgression.RoundCount - 1), TournamentProgression.RoundCount);
+        confirmTournamentRestart = showRestartConfirm;
+        tournamentRound = profile.CurrentTournamentRound(TournamentProgression.RoundCount);
+        paused = false;
+        matchOver = false;
+        waitingForServe = true;
+        screen = ScreenState.MainMenu;
+        mainMenuScroll = new Vector2(0.0f, 520.0f);
+        lastObservedScreen = ScreenState.MainMenu;
+    }
+
+    private void PrepareQaSettings(FireChampionQaSettingsState settingsState)
+    {
+        screen = ScreenState.Settings;
+        if (settingsState == FireChampionQaSettingsState.Bottom)
+        {
+            settingsScroll = new Vector2(0.0f, 520.0f);
+            lastObservedScreen = ScreenState.Settings;
+        }
+    }
+
+    private void PrepareQaNetworkConnected()
+    {
+        StartMatch(GameMode.NetworkHost);
+        network.SeedConnectedDiagnosticsForQa("QA 已连接客机 · 诊断预览");
+        qaFreezeMatch = true;
+        waitingForServe = false;
+        bannerTimer = 0.0f;
+    }
+
     private void PrepareQaVfxPreview()
     {
         waitingForServe = false;
         paused = false;
         qaFreezeMatch = true;
         leftPlayer.x = -2.65f;
-        leftPlayer.y = 0.0f;
+        leftPlayer.y = 0.72f;
+        leftPlayer.vy = 3.2f;
+        leftPlayer.grounded = false;
         leftPlayer.facing = 1;
         leftPlayer.energy = gameplay.energy.ultimateCost;
         leftPlayer.swingTimer = gameplay.swing.swingPoseTimer;
@@ -495,6 +670,98 @@ public sealed class FireChampionGame : MonoBehaviour
         ShowBanner("QA 快速比赛: 自动发球烟测");
     }
 
+    private void PrepareQaLocalPvp()
+    {
+        paused = false;
+        qaFreezeMatch = true;
+        waitingForServe = false;
+        server = Side.Left;
+        leftPlayer.x = -CourtHalfWidth * 0.56f;
+        leftPlayer.y = GroundY;
+        leftPlayer.facing = 1;
+        rightPlayer.x = CourtHalfWidth * 0.56f;
+        rightPlayer.y = GroundY;
+        rightPlayer.facing = -1;
+        shuttle.position = new Vector2(0.2f, NetHeight + 1.1f);
+        shuttle.velocity = new Vector2(4.8f, 1.2f);
+        shuttle.spin = 0.9f;
+        ShowBanner("QA 本地双人: 双方手动输入模式");
+    }
+
+    private void PrepareQaTutorialStep(int requestedStep)
+    {
+        if (requestedStep < 0)
+        {
+            return;
+        }
+
+        int targetStep = Mathf.Clamp(requestedStep, 0, TutorialCoachData.StepCount);
+        int baselineSkillUses = CurrentTutorialSkillUses();
+        tutorialProgress.Reset(baselineSkillUses);
+        paused = false;
+        qaFreezeMatch = true;
+        qaShowTutorialCoachWhileFrozen = true;
+        waitingForServe = true;
+        server = Side.Left;
+        lastHitter = Side.Right;
+        leftInput = new GameInput();
+        rightInput = new GameInput();
+
+        if (targetStep >= 1)
+        {
+            tutorialProgress.RecordInput(new GameInput { horizontal = 1, jumpPressed = true });
+            tutorialProgress.Evaluate(true, Side.Right, baselineSkillUses);
+        }
+
+        if (targetStep >= 2)
+        {
+            waitingForServe = false;
+            lastHitter = Side.Left;
+            tutorialProgress.Evaluate(false, Side.Left, baselineSkillUses);
+        }
+
+        if (targetStep >= 3)
+        {
+            tutorialProgress.RecordLeftHit(ShotType.Flat);
+            tutorialProgress.Evaluate(false, Side.Left, baselineSkillUses);
+        }
+
+        if (targetStep >= 4)
+        {
+            tutorialProgress.RecordLeftHit(ShotType.Smash);
+            tutorialProgress.Evaluate(false, Side.Left, baselineSkillUses);
+        }
+
+        if (targetStep >= TutorialCoachData.StepCount && stats != null)
+        {
+            stats.skillsUsed = baselineSkillUses + 1;
+            tutorialProgress.Evaluate(false, Side.Left, stats.skillsUsed);
+        }
+
+        waitingForServe = targetStep <= 1;
+        lastHitter = targetStep >= 2 ? Side.Left : Side.Right;
+        leftPlayer.x = -CourtHalfWidth * 0.52f;
+        leftPlayer.y = GroundY;
+        leftPlayer.facing = 1;
+        leftPlayer.energy = targetStep >= 4 ? gameplay.energy.skillCost : gameplay.energy.skillCost * 0.55f;
+        rightPlayer.x = CourtHalfWidth * 0.48f;
+        rightPlayer.y = GroundY;
+        rightPlayer.facing = -1;
+        TutorialCoachStep step = tutorialProgress.CurrentStep;
+        shuttle.position = step.markerWorld + new Vector2(0.28f, 0.25f);
+        shuttle.velocity = Vector2.zero;
+        shuttle.spin = targetStep >= 3 ? 0.8f : 0.2f;
+
+        if (targetStep >= TutorialCoachData.StepCount)
+        {
+            ShowBanner("QA 教程完成: 完成提示预览");
+        }
+        else
+        {
+            ShowBanner("QA 教程步骤 " + (targetStep + 1) + "/" + TutorialCoachData.StepCount + ": " + step.title);
+        }
+    }
+
     private void PrepareQaAutoMatch()
     {
         qaAutoPlay = true;
@@ -502,6 +769,35 @@ public sealed class FireChampionGame : MonoBehaviour
         GameInput serveInput = new GameInput { vertical = 1 };
         Serve(leftPlayer, serveInput);
         ShowBanner("QA 自动对局: 长运行烟测");
+    }
+
+    private FireChampionAutoMatchStabilitySample CaptureAutoMatchStabilitySample()
+    {
+        FireChampionAutoMatchStabilitySample sample = new FireChampionAutoMatchStabilitySample();
+        sample.screen = screen;
+        sample.mode = mode;
+        sample.leftScore = leftScore;
+        sample.rightScore = rightScore;
+        sample.leftGames = leftGames;
+        sample.rightGames = rightGames;
+        sample.rallyHits = stats == null ? 0 : stats.rallyHits;
+        sample.longestRally = stats == null ? 0 : stats.longestRally;
+        sample.errors = stats == null ? 0 : stats.errors;
+        sample.skillsUsed = stats == null ? 0 : stats.skillsUsed;
+        sample.serveFaults = stats == null ? 0 : stats.serveFaults;
+        sample.waitingForServe = waitingForServe;
+        sample.matchOver = matchOver;
+        sample.paused = paused;
+        sample.qaAutoPlay = qaAutoPlay;
+        sample.shuttleX = shuttle.position.x;
+        sample.shuttleY = shuttle.position.y;
+        sample.shuttleVx = shuttle.velocity.x;
+        sample.shuttleVy = shuttle.velocity.y;
+        sample.leftX = leftPlayer == null ? 0.0f : leftPlayer.x;
+        sample.leftY = leftPlayer == null ? 0.0f : leftPlayer.y;
+        sample.rightX = rightPlayer == null ? 0.0f : rightPlayer.x;
+        sample.rightY = rightPlayer == null ? 0.0f : rightPlayer.y;
+        return sample;
     }
 
     private void DrawMenuBackdrop()
@@ -523,459 +819,246 @@ public sealed class FireChampionGame : MonoBehaviour
     private void DrawMainMenu()
     {
         FireChampionMenuLayout layout = FireChampionLayout.MainMenu(Screen.width, Screen.height);
-        DrawPanel(layout.mainPanel.x, layout.mainPanel.y, layout.mainPanel.width, layout.mainPanel.height, new Color(0.03f, 0.035f, 0.04f, 0.94f));
-        float headerHeight = Mathf.Clamp(layout.mainContent.height * 0.34f, 128.0f, 168.0f);
-        float headerGap = 8.0f;
-        Rect headerRect = new Rect(layout.mainContent.x, layout.mainContent.y, layout.mainContent.width, headerHeight);
-        Rect menuScrollRect = new Rect(
-            layout.mainContent.x,
-            headerRect.yMax + headerGap,
-            layout.mainContent.width,
-            Mathf.Max(96.0f, layout.mainContent.height - headerHeight - headerGap));
-
-        GUILayout.BeginArea(headerRect);
-        if (uiAssets != null && uiAssets.Logo != null)
+        FireChampionMainMenuResult result = FireChampionMainMenuRenderer.Draw(new FireChampionMainMenuContext
         {
-            float logoWidth = Mathf.Min(300.0f, headerRect.width);
-            float logoHeight = Mathf.Clamp(headerRect.height - 78.0f, 48.0f, 78.0f);
-            Rect logoRect = GUILayoutUtility.GetRect(logoWidth, logoHeight, GUILayout.Width(logoWidth), GUILayout.Height(logoHeight));
-            GUI.DrawTexture(logoRect, uiAssets.Logo, ScaleMode.ScaleToFit, true);
-        }
-        else
-        {
-            Space(10);
-        }
+            pixel = pixel,
+            layout = layout,
+            scroll = mainMenuScroll,
+            infoScroll = infoScroll,
+            uiAssets = uiAssets,
+            profile = profile,
+            roster = roster,
+            courts = courts,
+            cosmetics = cosmetics,
+            showAbilitiesInPvp = showAbilitiesInPvp,
+            showCourtRulesInPvp = showCourtRulesInPvp,
+            confirmTournamentRestart = confirmTournamentRestart,
+            dataDirectory = ProfileStore.DataDirectory,
+            lastStatus = ProfileStore.LastStatus
+        });
 
-        GUILayout.Label("<size=30><b>火柴冠军赛</b></size>");
-        GUILayout.Label("轻竞技 1v1 羽毛球 · Unity 2D 原型");
-        GUILayout.EndArea();
-
-        GUILayout.BeginArea(menuScrollRect);
-        mainMenuScroll = GUILayout.BeginScrollView(mainMenuScroll, false, true, GUIStyle.none, GUI.skin.verticalScrollbar);
-        Space(10);
-
-        GUILayout.Label("<b>角色与球场</b>");
-        if (GUILayout.Button("P1 角色: " + CharacterButtonText(roster[profile.selectedLeftCharacter])))
-        {
-            profile.selectedLeftCharacter = (profile.selectedLeftCharacter + 1) % roster.Length;
-            ProfileStore.Save(profile);
-        }
-
-        if (GUILayout.Button("P2/AI 角色: " + CharacterButtonText(roster[profile.selectedRightCharacter])))
-        {
-            profile.selectedRightCharacter = (profile.selectedRightCharacter + 1) % roster.Length;
-            ProfileStore.Save(profile);
-        }
-
-        DrawSelectedCharacterSummary("P1", roster[profile.selectedLeftCharacter]);
-        DrawSelectedCharacterSummary("P2/AI", roster[profile.selectedRightCharacter]);
-        Space(4);
-
-        if (GUILayout.Button("P1 外观: " + CosmeticButtonText(profile.selectedLeftCosmetic)))
-        {
-            profile.selectedLeftCosmetic = (profile.selectedLeftCosmetic + 1) % cosmetics.Length;
-            ProfileStore.Save(profile);
-        }
-
-        if (GUILayout.Button("P2/AI 外观: " + CosmeticButtonText(profile.selectedRightCosmetic)))
-        {
-            profile.selectedRightCosmetic = (profile.selectedRightCosmetic + 1) % cosmetics.Length;
-            ProfileStore.Save(profile);
-        }
-
-        if (GUILayout.Button("球场: " + courts[profile.selectedCourt].name))
-        {
-            profile.selectedCourt = (profile.selectedCourt + 1) % courts.Length;
-            ProfileStore.Save(profile);
-        }
-
-        Texture2D courtBadge = uiAssets == null ? null : uiAssets.CourtBadge(profile.selectedCourt);
-        if (courtBadge != null)
-        {
-            Rect courtBadgeRect = GUILayoutUtility.GetRect(188, 70, GUILayout.Width(188), GUILayout.Height(70));
-            GUI.DrawTexture(courtBadgeRect, courtBadge, ScaleMode.ScaleToFit, true);
-        }
-
-        showAbilitiesInPvp = GUILayout.Toggle(showAbilitiesInPvp, "PVP 启用角色能力");
-        showCourtRulesInPvp = GUILayout.Toggle(showCourtRulesInPvp, "PVP 启用场地扰动");
-        Space(12);
-
-        if (GUILayout.Button("快速比赛 vs AI", GUILayout.Height(38)))
-        {
-            StartMatch(GameMode.QuickAi);
-        }
-
-        if (GUILayout.Button("本地双人", GUILayout.Height(38)))
-        {
-            StartMatch(GameMode.LocalPvp);
-        }
-
-        if (GUILayout.Button("好友直连 / 局域网 IP", GUILayout.Height(38)))
-        {
-            screen = ScreenState.Network;
-        }
-
-        if (profile.HasActiveTournamentRun(TournamentProgression.RoundCount))
-        {
-            if (GUILayout.Button("继续火柴冠军赛 · " + TournamentProgression.RoundLabel(profile.CurrentTournamentRound(TournamentProgression.RoundCount)), GUILayout.Height(38)))
-            {
-                ResumeTournamentRun();
-            }
-
-            if (confirmTournamentRestart)
-            {
-                GUILayout.Label("<size=13>重新开始会覆盖当前锦标赛进度。</size>");
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("确认重开", GUILayout.Height(30)))
-                {
-                    StartNewTournamentRun();
-                }
-
-                if (GUILayout.Button("取消", GUILayout.Height(30)))
-                {
-                    confirmTournamentRestart = false;
-                }
-
-                GUILayout.EndHorizontal();
-            }
-            else if (GUILayout.Button("重新开始火柴冠军赛", GUILayout.Height(30)))
-            {
-                confirmTournamentRestart = true;
-            }
-        }
-        else if (GUILayout.Button("火柴冠军赛 · 锦标赛", GUILayout.Height(38)))
-        {
-            StartNewTournamentRun();
-        }
-
-        if (GUILayout.Button("自由沙盒练习", GUILayout.Height(38)))
-        {
-            StartMatch(GameMode.Practice);
-        }
-
-        if (GUILayout.Button("交互教程", GUILayout.Height(38)))
-        {
-            StartMatch(GameMode.Tutorial);
-        }
-
-        if (GUILayout.Button("设置 / 键位 / 档案", GUILayout.Height(34)))
-        {
-            screen = ScreenState.Settings;
-        }
-
-        if (GUILayout.Button("退出", GUILayout.Height(30)))
-        {
-            ProfileStore.Save(profile);
-            Application.Quit();
-        }
-
-        Space(8);
-        GUILayout.Label("存档: " + ProfileStore.DataDirectory);
-        GUILayout.Label("存档状态: " + ProfileStore.LastStatus);
-        GUILayout.EndScrollView();
-        GUILayout.EndArea();
-
-        DrawInfoCard(layout);
+        mainMenuScroll = result.scroll;
+        infoScroll = result.infoScroll;
+        showAbilitiesInPvp = result.showAbilitiesInPvp;
+        showCourtRulesInPvp = result.showCourtRulesInPvp;
+        ApplyMainMenuAction(result.action);
     }
 
-    private void NormalizeProfile()
+    private void ApplyMainMenuAction(FireChampionMainMenuAction action)
     {
-        if (profile == null)
-        {
-            profile = new ProfileData();
-        }
-
-        if (profile.p1 == null) profile.p1 = KeyBinding.DefaultP1();
-        if (profile.p2 == null) profile.p2 = KeyBinding.DefaultP2();
-        profile.selectedLeftCharacter = Mathf.Clamp(profile.selectedLeftCharacter, 0, roster.Length - 1);
-        profile.selectedRightCharacter = Mathf.Clamp(profile.selectedRightCharacter, 0, roster.Length - 1);
-        profile.selectedLeftCosmetic = Mathf.Clamp(profile.selectedLeftCosmetic, 0, cosmetics.Length - 1);
-        profile.selectedRightCosmetic = Mathf.Clamp(profile.selectedRightCosmetic, 0, cosmetics.Length - 1);
-        profile.selectedCourt = Mathf.Clamp(profile.selectedCourt, 0, courts.Length - 1);
-        profile.nickname = ClampNickname(profile.nickname);
-        profile.NormalizeTournamentRun(TournamentProgression.RoundCount);
-    }
-
-    private string ClampNickname(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return "Player";
-        }
-
-        value = value.Trim();
-        return value.Length > 24 ? value.Substring(0, 24) : value;
-    }
-
-    private void DrawInfoCard(FireChampionMenuLayout layout)
-    {
-        if (!layout.showInfoCard)
+        if (action == FireChampionMainMenuAction.None)
         {
             return;
         }
 
-        DrawPanel(layout.infoPanel.x, layout.infoPanel.y, layout.infoPanel.width, layout.infoPanel.height, new Color(0.94f, 0.94f, 0.9f, 0.92f));
-        GUILayout.BeginArea(layout.infoContent);
-        GUI.color = Color.black;
-        infoScroll = GUILayout.BeginScrollView(infoScroll, false, true);
-        GUILayout.Label("<b>角色说明</b>");
-        for (int i = 0; i < roster.Length; i++)
+        if (action == FireChampionMainMenuAction.SelectLeftCharacter && roster.Length > 0)
         {
-            DrawCharacterInfoLine(i);
+            profile.selectedLeftCharacter = (profile.selectedLeftCharacter + 1) % roster.Length;
+            ProfileStore.Save(profile);
         }
-
-        GUILayout.Label("<b>外观预留</b>");
-        GUILayout.Label("<size=14>外观只改变球衣/拖尾色彩，不修改速度、甜区、扣杀或控球数值。</size>");
-        Space(4);
-
-        Space(8);
-        GUILayout.Label("<b>默认键位</b>");
-        GUILayout.Label("P1: A/D 移动 · W 跳 · S 下压 · F 挥拍 · G 技能");
-        GUILayout.Label("P2: ←/→ 移动 · ↑ 跳 · ↓ 下压 · K 挥拍 · L 技能");
-        Space(8);
-        GUILayout.Label("<b>规则</b>");
-        GUILayout.Label("7 分制，领先 2 分获胜，11 分封顶。界外/触网/落地判分。");
-        GUILayout.Label("能量 3 段：1 段小技能，满 3 段可强化扣杀或角色强化技。");
-        Space(8);
-        GUILayout.Label("<b>当前档案</b>");
-        GUILayout.Label("昵称: " + profile.nickname + " · 胜场: " + profile.totalWins + " · 徽章: " + profile.badges);
-        GUILayout.Label("锦标赛: 冠军 " + profile.tournamentWins + " · 最远 " + TournamentProgression.ProgressLabel(profile.tournamentBestRoundReached) + " · 奖牌 " + profile.tournamentMedals);
-        if (profile.HasActiveTournamentRun(TournamentProgression.RoundCount))
+        else if (action == FireChampionMainMenuAction.SelectRightCharacter && roster.Length > 0)
         {
-            GUILayout.Label("当前锦标赛: " + TournamentProgression.RoundLabel(profile.CurrentTournamentRound(TournamentProgression.RoundCount)) + " 可继续");
+            profile.selectedRightCharacter = (profile.selectedRightCharacter + 1) % roster.Length;
+            ProfileStore.Save(profile);
         }
-
-        GUILayout.Label("练习: " + profile.practiceSessions + " 段 · 落点 " + profile.PracticeTargetAccuracyPercent().ToString("0") + "% · 甜区 " + profile.PracticeSweetSpotRatePercent().ToString("0") + "%");
-        GUILayout.Label("练习最佳: 落点连中 " + profile.practiceBestTargetStreak + " · 稳定连击 " + profile.practiceBestCleanStreak);
-        GUILayout.EndScrollView();
-        GUI.color = Color.white;
-        GUILayout.EndArea();
+        else if (action == FireChampionMainMenuAction.SelectLeftCosmetic && cosmetics.Length > 0)
+        {
+            profile.selectedLeftCosmetic = (profile.selectedLeftCosmetic + 1) % cosmetics.Length;
+            ProfileStore.Save(profile);
+        }
+        else if (action == FireChampionMainMenuAction.SelectRightCosmetic && cosmetics.Length > 0)
+        {
+            profile.selectedRightCosmetic = (profile.selectedRightCosmetic + 1) % cosmetics.Length;
+            ProfileStore.Save(profile);
+        }
+        else if (action == FireChampionMainMenuAction.SelectCourt && courts.Length > 0)
+        {
+            profile.selectedCourt = (profile.selectedCourt + 1) % courts.Length;
+            ProfileStore.Save(profile);
+        }
+        else if (action == FireChampionMainMenuAction.QuickAi)
+        {
+            StartMatch(GameMode.QuickAi);
+        }
+        else if (action == FireChampionMainMenuAction.LocalPvp)
+        {
+            StartMatch(GameMode.LocalPvp);
+        }
+        else if (action == FireChampionMainMenuAction.Network)
+        {
+            screen = ScreenState.Network;
+        }
+        else if (action == FireChampionMainMenuAction.ResumeTournament)
+        {
+            ResumeTournamentRun();
+        }
+        else if (action == FireChampionMainMenuAction.RequestTournamentRestart)
+        {
+            confirmTournamentRestart = true;
+        }
+        else if (action == FireChampionMainMenuAction.ConfirmTournamentRestart || action == FireChampionMainMenuAction.NewTournament)
+        {
+            StartNewTournamentRun();
+        }
+        else if (action == FireChampionMainMenuAction.CancelTournamentRestart)
+        {
+            confirmTournamentRestart = false;
+        }
+        else if (action == FireChampionMainMenuAction.Practice)
+        {
+            StartMatch(GameMode.Practice);
+        }
+        else if (action == FireChampionMainMenuAction.Tutorial)
+        {
+            StartMatch(GameMode.Tutorial);
+        }
+        else if (action == FireChampionMainMenuAction.Settings)
+        {
+            screen = ScreenState.Settings;
+        }
+        else if (action == FireChampionMainMenuAction.Quit)
+        {
+            ProfileStore.Save(profile);
+            Application.Quit();
+        }
     }
 
-    private string CharacterButtonText(CharacterConfig cfg)
+    private void NormalizeProfile()
     {
-        return cfg.code + " · " + cfg.displayName + "（" + cfg.role + "）";
-    }
-
-    private void DrawSelectedCharacterSummary(string label, CharacterConfig cfg)
-    {
-        GUILayout.Label("<size=13><b>" + label + " " + cfg.displayName + "</b> · " + cfg.descriptionText + "</size>");
-        GUILayout.Label("<size=12>定位: " + cfg.role + " · 能力差异: " + cfg.differenceText + "</size>");
-        if (Screen.height >= 680.0f && !string.IsNullOrEmpty(cfg.abilityBreakdownText))
-        {
-            GUILayout.Label("<size=12>能力拆解: " + cfg.abilityBreakdownText + "</size>");
-        }
-
-        GUILayout.Label("<size=12>" + cfg.statText + "</size>");
-    }
-
-    private string CosmeticButtonText(int index)
-    {
-        CosmeticConfig cfg = cosmetics[Mathf.Clamp(index, 0, cosmetics.Length - 1)];
-        return string.IsNullOrEmpty(cfg.unlockLabel) ? cfg.displayName : cfg.displayName + " · " + cfg.unlockLabel;
+        profile = FireChampionProfileRuntime.NormalizeProfile(
+            profile,
+            roster,
+            courts,
+            cosmetics,
+            TournamentProgression.RoundCount,
+            balance.ai.habitRecentWindowSamples);
     }
 
     private Color ActorAccent(PlayerActor player)
     {
-        Color baseAccent = roster[player.characterIndex].accent;
-        int cosmeticIndex = player.side == Side.Left ? profile.selectedLeftCosmetic : profile.selectedRightCosmetic;
-        CosmeticConfig cosmetic = cosmetics[Mathf.Clamp(cosmeticIndex, 0, cosmetics.Length - 1)];
-        if (string.Equals(cosmetic.id, "default", System.StringComparison.OrdinalIgnoreCase))
-        {
-            return baseAccent;
-        }
-
-        return Color.Lerp(baseAccent, cosmetic.tint, Mathf.Clamp01(cosmetic.tintBlend));
-    }
-
-    private void DrawCharacterInfoLine(int index)
-    {
-        CharacterConfig cfg = roster[index];
-        GUILayout.BeginHorizontal();
-        Rect iconRect = GUILayoutUtility.GetRect(46, 46, GUILayout.Width(46), GUILayout.Height(46));
-        Texture2D icon = uiAssets == null ? null : uiAssets.RoleIcon(index);
-        if (icon != null)
-        {
-            GUI.DrawTexture(iconRect, icon, ScaleMode.ScaleToFit, true);
-        }
-
-        GUILayout.BeginVertical();
-        GUILayout.Label("<b>" + cfg.code + " · " + cfg.displayName + "</b>  " + cfg.role);
-        GUILayout.Label("<size=14>" + cfg.descriptionText + "</size>");
-        GUILayout.Label("<size=14>打法: " + cfg.playStyleText + "</size>");
-        GUILayout.Label("<size=14>差异: " + cfg.differenceText + "</size>");
-        GUILayout.Label("<size=14>能力: " + cfg.abilityBreakdownText + "</size>");
-        GUILayout.Label("<size=14>优势: " + cfg.strengthsText + "</size>");
-        GUILayout.Label("<size=14>短板: " + cfg.weaknessText + "</size>");
-        GUILayout.Label("<size=14>适合: " + cfg.recommendedText + "</size>");
-        GUILayout.Label("<size=14>被动: " + cfg.passiveText + "</size>");
-        GUILayout.Label("<size=14>小技能: " + cfg.skillText + "</size>");
-        GUILayout.Label("<size=14>满能量: " + cfg.ultimateText + "</size>");
-        GUILayout.Label("<size=13>" + cfg.statText + "</size>");
-        DrawCharacterAbilityBars(cfg, false);
-        GUILayout.EndVertical();
-        GUILayout.EndHorizontal();
-        Space(4);
-    }
-
-    private void DrawCharacterAbilityBars(CharacterConfig cfg, bool compact)
-    {
-        float labelWidth = compact ? 38.0f : 46.0f;
-        float height = compact ? 10.0f : 12.0f;
-        DrawAbilityBar("速度", Ability01(cfg.moveSpeed, 4.7f, 6.4f), cfg.accent, labelWidth, height);
-        DrawAbilityBar("扣杀", Ability01(cfg.smashBonus, -0.25f, 1.5f), cfg.accent, labelWidth, height);
-        DrawAbilityBar("控球", Ability01(cfg.controlBonus, -0.15f, 0.85f), cfg.accent, labelWidth, height);
-        DrawAbilityBar("容错", Ability01(cfg.hitRadius - cfg.smashEndLag * 0.35f, 0.73f, 0.88f), cfg.accent, labelWidth, height);
-    }
-
-    private void DrawAbilityBar(string label, float value, Color accent, float labelWidth, float height)
-    {
-        GUILayout.BeginHorizontal(GUILayout.Height(height + 3.0f));
-        GUILayout.Label("<size=11>" + label + "</size>", GUILayout.Width(labelWidth));
-        Rect barRect = GUILayoutUtility.GetRect(100.0f, height, GUILayout.ExpandWidth(true), GUILayout.Height(height));
-        DrawRect(barRect, new Color(0f, 0f, 0f, 0.34f));
-        Rect fillRect = new Rect(barRect.x + 1.0f, barRect.y + 1.0f, Mathf.Max(0.0f, (barRect.width - 2.0f) * value), Mathf.Max(0.0f, barRect.height - 2.0f));
-        DrawRect(fillRect, new Color(accent.r, accent.g, accent.b, 0.78f));
-        GUILayout.Label("<size=11>" + Mathf.RoundToInt(value * 100.0f).ToString(CultureInfo.InvariantCulture) + "</size>", GUILayout.Width(28));
-        GUILayout.EndHorizontal();
-    }
-
-    private float Ability01(float value, float min, float max)
-    {
-        if (max <= min)
-        {
-            return 0.0f;
-        }
-
-        return Mathf.Clamp01((value - min) / (max - min));
+        return FireChampionProfileRuntime.ActorAccent(player, roster, cosmetics, profile);
     }
 
     private void DrawSettings()
     {
-        DrawPanel(34, 28, 590, Screen.height - 56, new Color(0.03f, 0.035f, 0.04f, 0.96f));
-        GUILayout.BeginArea(new Rect(58, 54, 540, Screen.height - 100));
-        settingsScroll = GUILayout.BeginScrollView(settingsScroll, false, true);
-        GUILayout.Label("<size=28><b>设置</b></size>");
-        profile.nickname = ClampNickname(LabeledText("本地昵称", profile.nickname));
-        profile.masterVolume = LabeledSlider("主音量", profile.masterVolume, 0.0f, 1.0f);
-        profile.screenShake = GUILayout.Toggle(profile.screenShake, "屏幕震动");
-        profile.highContrast = GUILayout.Toggle(profile.highContrast, "高对比 HUD");
-        Space(10);
-        GUILayout.Label("<b>P1 键位</b>");
-        DrawBindingRow("P1 左", FireChampionInputMapper.P1Left, profile.p1.left);
-        DrawBindingRow("P1 右", FireChampionInputMapper.P1Right, profile.p1.right);
-        DrawBindingRow("P1 跳/上", FireChampionInputMapper.P1Up, profile.p1.up);
-        DrawBindingRow("P1 下压", FireChampionInputMapper.P1Down, profile.p1.down);
-        DrawBindingRow("P1 挥拍", FireChampionInputMapper.P1Swing, profile.p1.swing);
-        DrawBindingRow("P1 技能", FireChampionInputMapper.P1Skill, profile.p1.skill);
-        Space(6);
-        GUILayout.Label("<b>P2 键位</b>");
-        DrawBindingRow("P2 左", FireChampionInputMapper.P2Left, profile.p2.left);
-        DrawBindingRow("P2 右", FireChampionInputMapper.P2Right, profile.p2.right);
-        DrawBindingRow("P2 跳/上", FireChampionInputMapper.P2Up, profile.p2.up);
-        DrawBindingRow("P2 下压", FireChampionInputMapper.P2Down, profile.p2.down);
-        DrawBindingRow("P2 挥拍", FireChampionInputMapper.P2Swing, profile.p2.swing);
-        DrawBindingRow("P2 技能", FireChampionInputMapper.P2Skill, profile.p2.skill);
-        Space(10);
+        FireChampionSettingsPanelResult result = FireChampionSettingsPanelRenderer.Draw(new FireChampionSettingsPanelContext
+        {
+            pixel = pixel,
+            scroll = settingsScroll,
+            profile = profile,
+            dataDirectory = ProfileStore.DataDirectory,
+            lastStatus = ProfileStore.LastStatus,
+            rebindTarget = rebindTarget
+        });
 
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("保存设置"))
+        settingsScroll = result.scroll;
+        rebindTarget = result.rebindTarget;
+        ApplySettingsPanelAction(result.action);
+    }
+
+    private void ApplySettingsPanelAction(FireChampionSettingsPanelAction action)
+    {
+        if (action == FireChampionSettingsPanelAction.SaveSettings)
         {
             ProfileStore.Save(profile);
             ShowBanner("设置已保存");
+            return;
         }
 
-        if (GUILayout.Button("重置 AI 习惯"))
+        if (action == FireChampionSettingsPanelAction.ResetAiMemory)
         {
             profile.ResetAiMemory();
             ProfileStore.Save(profile);
             ShowBanner("AI 记忆已重置");
+            return;
         }
 
-        if (GUILayout.Button("重置键位"))
+        if (action == FireChampionSettingsPanelAction.ResetKeyBindings)
         {
             profile.p1 = KeyBinding.DefaultP1();
             profile.p2 = KeyBinding.DefaultP2();
+            rebindTarget = "";
             ProfileStore.Save(profile);
+            return;
         }
-        GUILayout.EndHorizontal();
 
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("清空练习历史"))
+        if (action == FireChampionSettingsPanelAction.ClearPracticeHistory)
         {
             profile.ResetPracticeHistory();
             ProfileStore.Save(profile);
             ShowBanner("练习历史已清空");
+            return;
         }
-        GUILayout.EndHorizontal();
 
-        if (GUILayout.Button("返回主菜单", GUILayout.Height(34)))
+        if (action == FireChampionSettingsPanelAction.MainMenu)
         {
             ProfileStore.Save(profile);
             screen = ScreenState.MainMenu;
         }
-
-        if (!string.IsNullOrEmpty(rebindTarget))
-        {
-            GUILayout.Label("<color=yellow>按下一个新按键绑定: " + rebindTarget + "</color>");
-        }
-        GUILayout.EndScrollView();
-        GUILayout.EndArea();
     }
 
     private void DrawNetworkMenu()
     {
-        DrawPanel(42, 34, 560, 520, new Color(0.03f, 0.035f, 0.04f, 0.96f));
-        GUILayout.BeginArea(new Rect(66, 60, 510, 470));
-        GUILayout.Label("<size=28><b>好友直连 / 局域网 IP</b></size>");
-        GUILayout.Label("首版目标：同一局域网或可直连公网 IP。未来可替换为中继/房间码。");
-        Space(8);
-        portText = LabeledText("端口", portText);
-        joinIp = LabeledText("加入 IP", joinIp);
-        networkRules.pointsToWin = Mathf.RoundToInt(LabeledSlider("目标分", networkRules.pointsToWin, balance.network.pointsMin, balance.network.pointsMax));
-        networkRules.energyMultiplier = LabeledSlider("能量倍率", networkRules.energyMultiplier, balance.network.energyMultiplierMin, balance.network.energyMultiplierMax);
-        networkRules.ballSpeedMultiplier = LabeledSlider("球速倍率", networkRules.ballSpeedMultiplier, balance.network.ballSpeedMultiplierMin, balance.network.ballSpeedMultiplierMax);
-        networkRules.abilitiesEnabled = GUILayout.Toggle(networkRules.abilitiesEnabled, "启用角色能力");
-        networkRules.courtModifiersEnabled = GUILayout.Toggle(networkRules.courtModifiersEnabled, "启用场地扰动");
+        FireChampionNetworkMenuResult result = FireChampionNetworkMenuRenderer.Draw(new FireChampionNetworkMenuContext
+        {
+            pixel = pixel,
+            portText = portText,
+            joinIp = joinIp,
+            rules = networkRules,
+            tuning = balance.network,
+            status = network.Status,
+            diagnosticsSummary = network.Diagnostics.BuildSummary(network.IsConnected),
+            connected = network.IsConnected
+        });
 
-        Space(8);
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("创建主机", GUILayout.Height(36)))
+        portText = result.portText;
+        joinIp = result.joinIp;
+        ApplyNetworkMenuAction(result.action);
+    }
+
+    private void ApplyNetworkMenuAction(FireChampionNetworkMenuAction action)
+    {
+        if (action == FireChampionNetworkMenuAction.None)
+        {
+            return;
+        }
+
+        if (action == FireChampionNetworkMenuAction.Host)
         {
             int port = ParsePort();
+            portText = port.ToString(CultureInfo.InvariantCulture);
             network.Host(port);
             StartMatch(GameMode.NetworkHost);
             ShowBanner("主机已创建，等待客机输入 IP 加入");
+            return;
         }
 
-        if (GUILayout.Button("加入主机", GUILayout.Height(36)))
+        if (action == FireChampionNetworkMenuAction.Join)
         {
             int port = ParsePort();
+            portText = port.ToString(CultureInfo.InvariantCulture);
             network.Join(joinIp, port);
             StartMatch(GameMode.NetworkClient);
-            ShowBanner("正在连接 " + joinIp + ":" + port);
+            ShowBanner("正在连接 " + FireChampionNetworkMenuRenderer.ConnectionTargetLine(joinIp, port));
+            return;
         }
-        GUILayout.EndHorizontal();
 
-        GUILayout.Label("网络状态: " + network.Status);
-        GUILayout.Label("<size=14>" + network.Diagnostics.BuildSummary(network.IsConnected) + "</size>");
-        if (GUILayout.Button("返回主菜单", GUILayout.Height(34)))
+        if (action == FireChampionNetworkMenuAction.MainMenu)
         {
             network.Stop();
             screen = ScreenState.MainMenu;
         }
-        GUILayout.EndArea();
     }
 
     private void DrawNetworkDiagnosticsPanel()
     {
-        FireChampionPlayingOverlayLayout layout = FireChampionLayout.PlayingOverlay(Screen.width, Screen.height);
-        DrawPanel(layout.networkDiagnosticsPanel.x, layout.networkDiagnosticsPanel.y, layout.networkDiagnosticsPanel.width, layout.networkDiagnosticsPanel.height, new Color(0.02f, 0.02f, 0.025f, 0.84f));
-        GUILayout.BeginArea(layout.networkDiagnosticsContent);
-        GUILayout.Label("<b>联机诊断</b>");
-        GUILayout.Label("<size=14>状态: " + network.Status + "</size>");
-        GUILayout.Label("<size=13>" + network.Diagnostics.BuildSummary(network.IsConnected) + "</size>");
-        GUILayout.EndArea();
+        FireChampionNetworkMenuRenderer.DrawDiagnostics(new FireChampionNetworkDiagnosticsContext
+        {
+            pixel = pixel,
+            layout = FireChampionLayout.PlayingOverlay(Screen.width, Screen.height),
+            status = network.Status,
+            diagnosticsSummary = network.Diagnostics.BuildSummary(network.IsConnected)
+        });
     }
 
     private void DrawPlayingOverlay()
@@ -992,7 +1075,7 @@ public sealed class FireChampionGame : MonoBehaviour
             DrawPracticeTools();
         }
 
-        if (!qaFreezeMatch && mode == GameMode.Tutorial)
+        if ((!qaFreezeMatch || qaShowTutorialCoachWhileFrozen) && mode == GameMode.Tutorial)
         {
             DrawTutorialCoach();
         }
@@ -1050,158 +1133,115 @@ public sealed class FireChampionGame : MonoBehaviour
     private void DrawPracticeTools()
     {
         FireChampionPlayingOverlayLayout layout = FireChampionLayout.PlayingOverlay(Screen.width, Screen.height);
-        DrawPanel(layout.practicePanel.x, layout.practicePanel.y, layout.practicePanel.width, layout.practicePanel.height, new Color(0.02f, 0.02f, 0.025f, 0.88f));
-        GUILayout.BeginArea(layout.practiceContent);
-        practiceToolsScroll = GUILayout.BeginScrollView(practiceToolsScroll);
-        GUILayout.Label("<b>自由沙盒</b>");
-        sandboxBallSpeed = LabeledSlider("球速", sandboxBallSpeed, gameplay.practice.ballSpeedMin, gameplay.practice.ballSpeedMax);
-        sandboxEnergy = LabeledSlider("能量倍率", sandboxEnergy, gameplay.practice.energyMultiplierMin, gameplay.practice.energyMultiplierMax);
-        practiceFeeder = GUILayout.Toggle(practiceFeeder, "AI 喂球/陪练");
-        Space(4);
-        float accuracy = practiceDrill.Attempts <= 0 ? 0 : practiceDrill.Hits * 100.0f / practiceDrill.Attempts;
-        GUILayout.Label("落点目标: " + practiceDrill.Hits + "/" + practiceDrill.Attempts + "  命中率 " + accuracy.ToString("0") + "%");
-        GUILayout.Label("连续命中: " + practiceDrill.Streak + "  最佳: " + practiceDrill.BestStreak);
-        GUILayout.Label("击球手感: " + hitTimingFeedback.LastFeedback);
-        GUILayout.Label("甜区率 " + hitTimingFeedback.SweetSpotRate().ToString("0") + "% · 稳定率 " + hitTimingFeedback.CleanRate().ToString("0") + "% · 最佳连击 " + hitTimingFeedback.BestCleanStreak);
-        GUILayout.Label("<size=14>" + hitTimingFeedback.LastHint + "</size>");
-        DrawPracticeTimeline();
-        GUILayout.Label("<size=14>练习历史: " + profile.practiceSessions + " 段 · 落点 " + profile.practiceTargetHits + "/" + profile.practiceTargetAttempts + " (" + profile.PracticeTargetAccuracyPercent().ToString("0") + "%)</size>");
-        GUILayout.Label("<size=14>历史手感: 甜区 " + profile.PracticeSweetSpotRatePercent().ToString("0") + "% · 稳定 " + profile.PracticeCleanRatePercent().ToString("0") + "% · 最佳连击 " + profile.practiceBestCleanStreak + "</size>");
-        if (GUILayout.Button("换一个落点目标"))
+        FireChampionPracticePanelResult result = FireChampionPracticePanelRenderer.Draw(new FireChampionPracticePanelContext
+        {
+            pixel = pixel,
+            layout = layout,
+            scroll = practiceToolsScroll,
+            practice = gameplay.practice,
+            drill = practiceDrill,
+            timing = hitTimingFeedback,
+            timeline = practiceShotTimeline,
+            profile = profile,
+            ballSpeed = sandboxBallSpeed,
+            energyMultiplier = sandboxEnergy,
+            feederEnabled = practiceFeeder
+        });
+
+        practiceToolsScroll = result.scroll;
+        sandboxBallSpeed = result.ballSpeed;
+        sandboxEnergy = result.energyMultiplier;
+        practiceFeeder = result.feederEnabled;
+        ApplyPracticePanelAction(result.action);
+    }
+
+    private void ApplyPracticePanelAction(FireChampionPracticePanelAction action)
+    {
+        if (action == FireChampionPracticePanelAction.NewTarget)
         {
             practiceDrill.RandomizeTarget(CourtHalfWidth);
             ShowBanner("练习目标已更新");
+            return;
         }
 
-        if (GUILayout.Button("重置练习统计"))
+        if (action == FireChampionPracticePanelAction.ResetStats)
         {
             ResetPracticeDrill();
             ShowBanner("练习统计已重置");
+            return;
         }
 
-        if (GUILayout.Button("重置球"))
+        if (action == FireChampionPracticePanelAction.ResetBall)
         {
             BeginServe(Side.Left);
+            return;
         }
-        if (GUILayout.Button("返回主菜单"))
+
+        if (action == FireChampionPracticePanelAction.MainMenu)
         {
             CommitPracticeSessionToProfile(true);
             screen = ScreenState.MainMenu;
             paused = false;
         }
-        GUILayout.EndScrollView();
-        GUILayout.EndArea();
-    }
-
-    private void DrawPracticeTimeline()
-    {
-        Space(2);
-        GUILayout.Label("<b>最近击球</b>");
-        if (practiceShotTimeline.Count == 0)
-        {
-            GUILayout.Label("<size=13>还没有记录。用 P1 击球后这里会显示质量和落点。</size>");
-            return;
-        }
-
-        int rows = Mathf.Min(4, practiceShotTimeline.Count);
-        for (int i = 0; i < rows; i++)
-        {
-            GUILayout.Label("<size=13>" + practiceShotTimeline.Entries[i].BuildLine() + "</size>");
-        }
     }
 
     private void DrawTutorialCoach()
     {
-        TutorialCoachStep step = TutorialCoachData.Step(tutorialStep);
         FireChampionPlayingOverlayLayout layout = FireChampionLayout.PlayingOverlay(Screen.width, Screen.height);
-        DrawPanel(layout.tutorialPanel.x, layout.tutorialPanel.y, layout.tutorialPanel.width, layout.tutorialPanel.height, new Color(0.02f, 0.02f, 0.025f, 0.9f));
-        GUILayout.BeginArea(layout.tutorialContent);
-        GUILayout.Label("<b>交互教程 " + Mathf.Min(tutorialStep + 1, TutorialCoachData.StepCount) + "/" + TutorialCoachData.StepCount + " · " + step.title + "</b>");
-        GUILayout.Label(TutorialText());
-        GUILayout.Label("<size=14>" + TutorialProgressText() + "</size>");
-        GUILayout.Label("<size=14>提示: " + TutorialHintText() + "</size>");
-        if (!string.IsNullOrEmpty(tutorialRecoveryHint))
+        FireChampionTutorialPanelAction action = FireChampionTutorialPanelRenderer.Draw(new FireChampionTutorialPanelContext
         {
-            GUILayout.Label("<color=yellow><size=14>教练: " + tutorialRecoveryHint + "</size></color>");
-        }
+            pixel = pixel,
+            layout = layout,
+            progress = tutorialProgress,
+            inputState = FireChampionInputMapper.ReadTutorialState(profile.p1),
+            waitingForServe = waitingForServe,
+            skillUses = CurrentTutorialSkillUses(),
+            currentEnergy = leftPlayer.energy,
+            maxEnergy = gameplay.energy.maxEnergy
+        });
+        ApplyTutorialPanelAction(action);
+    }
 
-        DrawTutorialInputHints();
-        Space(6);
-        GUILayout.Label("目标: 移动、发球、击球、扣杀、技能，掌握后可直接进入快速比赛。");
-        GUILayout.BeginHorizontal();
-        if (GUILayout.Button("重置教程"))
+    private void ApplyTutorialPanelAction(FireChampionTutorialPanelAction action)
+    {
+        if (action == FireChampionTutorialPanelAction.ResetTutorial)
         {
             ResetTutorialState();
             BeginServe(Side.Left);
+            return;
         }
 
-        if (GUILayout.Button("跳过本步"))
+        if (action == FireChampionTutorialPanelAction.SkipStep)
         {
             AdvanceTutorial("已跳过当前步骤");
+            return;
         }
 
-        if (GUILayout.Button("完成并返回主菜单"))
+        if (action == FireChampionTutorialPanelAction.CompleteAndMainMenu)
         {
             screen = ScreenState.MainMenu;
             paused = false;
         }
-        GUILayout.EndHorizontal();
-        GUILayout.EndArea();
-    }
-
-    private void DrawTutorialInputHints()
-    {
-        TutorialInputState inputState = FireChampionInputMapper.ReadTutorialState(profile.p1);
-        GUILayout.BeginHorizontal();
-        DrawKeyChip("A/D", inputState.moving, "移动");
-        DrawKeyChip("W", inputState.jumping, "跳跃/挑高");
-        DrawKeyChip("S", inputState.pressingDown, "下压");
-        DrawKeyChip("F", inputState.swinging, "挥拍");
-        DrawKeyChip("G", inputState.usingSkill, "技能");
-        GUILayout.EndHorizontal();
-    }
-
-    private void DrawKeyChip(string key, bool active, string label)
-    {
-        Color oldColor = GUI.color;
-        GUI.color = active ? new Color(0.35f, 1.0f, 0.62f, 1.0f) : new Color(1f, 1f, 1f, 0.82f);
-        GUILayout.Box("<b>" + key + "</b>\n<size=12>" + label + "</size>", GUILayout.Width(92), GUILayout.Height(42));
-        GUI.color = oldColor;
     }
 
     private void DrawTournamentPanel()
     {
-        TournamentOpponent opponent = TournamentProgression.OpponentForRound(tournamentRound);
         FireChampionPlayingOverlayLayout layout = FireChampionLayout.PlayingOverlay(Screen.width, Screen.height);
-        DrawPanel(layout.tournamentPanel.x, layout.tournamentPanel.y, layout.tournamentPanel.width, layout.tournamentPanel.height, new Color(0.02f, 0.02f, 0.025f, 0.86f));
-        GUILayout.BeginArea(layout.tournamentContent);
-        tournamentPanelScroll = GUILayout.BeginScrollView(tournamentPanelScroll, false, true);
-        GUILayout.Label("<b>锦标赛 · " + TournamentProgression.RoundLabel(tournamentRound) + "</b>");
-        GUILayout.Label("对手: " + opponent.displayName + "  难度 " + Mathf.RoundToInt(opponent.difficulty * 100) + "%");
-        GUILayout.Label("<size=14>" + opponent.scoutingReport + "</size>");
-        Space(5);
-        GUILayout.Label("<size=14>赛程与奖励（只记录荣誉/外观，不加属性）</size>");
-        for (int i = 0; i < TournamentProgression.RoundCount; i++)
+        FireChampionTournamentPanelResult result = FireChampionTournamentPanelRenderer.Draw(new FireChampionTournamentPanelContext
         {
-            GUILayout.Label("<size=14>" + TournamentBracketLine(i) + "</size>");
-        }
-
-        GUILayout.Label("<size=14>历史: 开赛 " + profile.tournamentRunsStarted + " · 过关 " + profile.tournamentRoundsWon + " · 奖牌 " + profile.tournamentMedals + "</size>");
-        GUILayout.EndScrollView();
-        GUILayout.EndArea();
-    }
-
-    private string TournamentBracketLine(int round)
-    {
-        TournamentOpponent opponent = TournamentProgression.OpponentForRound(round);
-        string state = round < tournamentRound ? "已晋级" : (round == tournamentRound ? "当前" : "待挑战");
-        return state + " · " + opponent.roundName + " · " + opponent.displayName + " · " + TournamentProgression.RewardTextForRound(round);
+            pixel = pixel,
+            layout = layout,
+            scroll = tournamentPanelScroll,
+            currentRound = tournamentRound,
+            profile = profile
+        });
+        tournamentPanelScroll = result.scroll;
     }
 
     private void DrawSummary()
     {
         FireChampionPlayingOverlayLayout layout = FireChampionLayout.PlayingOverlay(Screen.width, Screen.height);
-        FireChampionSummaryAction action = FireChampionOverlayRenderer.DrawSummary(new FireChampionSummaryRenderContext
+        FireChampionSummaryAction action = FireChampionSummaryRenderer.Draw(new FireChampionSummaryRenderContext
         {
             pixel = pixel,
             layout = layout,
@@ -1249,27 +1289,20 @@ public sealed class FireChampionGame : MonoBehaviour
         scale = Mathf.Min(Screen.width / 19.5f, (Screen.height - 165.0f) / 5.7f);
         courtBottom = Screen.height - 88.0f;
 
-        FireChampionWorldRenderContext render = WorldRenderContext();
-        FireChampionMatchRenderer.DrawBackground(render);
-
-        Vector2 leftBase = FireChampionMatchRenderer.WorldToScreen(render, new Vector2(-CourtHalfWidth, 0));
-        Vector2 rightBase = FireChampionMatchRenderer.WorldToScreen(render, new Vector2(CourtHalfWidth, 0));
-        FireChampionMatchRenderer.DrawCourtSurface(render, leftBase, rightBase);
-        FireChampionMatchRenderer.DrawNet(render);
-        FireChampionMatchRenderer.DrawPracticeTarget(render);
-        FireChampionMatchRenderer.DrawTutorialTargetMarker(render);
-
-        FireChampionMatchRenderer.DrawPlayer(render, leftPlayer, ActorAccent(leftPlayer), RacketPosition(leftPlayer));
-        FireChampionMatchRenderer.DrawPlayer(render, rightPlayer, ActorAccent(rightPlayer), RacketPosition(rightPlayer));
-        FireChampionVfxRenderer.Draw(render, vfxSystem.Events);
-        FireChampionMatchRenderer.DrawShuttle(render);
-
-        if (screen == ScreenState.Playing && waitingForServe)
+        FireChampionWorldSceneRenderer.Draw(new FireChampionWorldSceneContext
         {
-            string serveText = server == Side.Left ? "P1 发球" : "P2/AI 发球";
-            DrawPanel(Screen.width * 0.5f - 90, 116, 180, 36, new Color(0, 0, 0, 0.72f));
-            GUI.Label(new Rect(Screen.width * 0.5f - 72, 123, 160, 24), "<color=white>" + serveText + "</color>");
-        }
+            world = WorldRenderContext(),
+            leftPlayer = leftPlayer,
+            rightPlayer = rightPlayer,
+            leftAccent = ActorAccent(leftPlayer),
+            rightAccent = ActorAccent(rightPlayer),
+            leftRacketWorld = RacketPosition(leftPlayer),
+            rightRacketWorld = RacketPosition(rightPlayer),
+            vfxEvents = vfxSystem.Events,
+            showServePrompt = FireChampionWorldSceneRenderer.ShouldShowServePrompt(screen, waitingForServe),
+            servingSide = server,
+            rightSideIsAi = rightPlayer.isAi
+        });
     }
 
     private FireChampionWorldRenderContext WorldRenderContext()
@@ -1280,6 +1313,7 @@ public sealed class FireChampionGame : MonoBehaviour
             discTexture = discTexture,
             courtSceneTexture = courtAssets == null ? null : courtAssets.Background(profile.selectedCourt),
             courtBackdropTexture = uiAssets == null ? null : uiAssets.CourtBadge(profile.selectedCourt),
+            characterAssets = characterAssets,
             gameplay = gameplay,
             roster = roster,
             courts = courts,
@@ -1288,7 +1322,7 @@ public sealed class FireChampionGame : MonoBehaviour
             shuttle = shuttle,
             mode = mode,
             selectedCourt = profile.selectedCourt,
-            tutorialStep = tutorialStep,
+            tutorialStep = tutorialProgress.Step,
             scale = scale,
             courtBottom = courtBottom,
             courtHalfWidth = CourtHalfWidth,
@@ -1357,9 +1391,14 @@ public sealed class FireChampionGame : MonoBehaviour
     private void StartMatch(GameMode nextMode)
     {
         qaFreezeMatch = false;
+        qaShowTutorialCoachWhileFrozen = false;
         qaAutoPlay = false;
         confirmTournamentRestart = false;
         mode = nextMode;
+        if (mode == GameMode.NetworkClient)
+        {
+            networkMatchSync.Reset();
+        }
         if (mode == GameMode.Tournament)
         {
             rules = balance.TournamentRules();
@@ -1441,7 +1480,10 @@ public sealed class FireChampionGame : MonoBehaviour
         stats = new MatchStats();
         matchOver = false;
         leftPlayer = new PlayerActor(Side.Left, profile.selectedLeftCharacter, -gameplay.court.playerSpawnX);
-        rightPlayer = new PlayerActor(Side.Right, profile.selectedRightCharacter, gameplay.court.playerSpawnX);
+        int rightCharacterIndex = mode == GameMode.Tournament
+            ? TournamentProgression.CharacterIndexForRound(roster, tournamentRound, profile.selectedRightCharacter)
+            : profile.selectedRightCharacter;
+        rightPlayer = new PlayerActor(Side.Right, rightCharacterIndex, gameplay.court.playerSpawnX);
         rightPlayer.isAi = mode == GameMode.QuickAi || mode == GameMode.Tournament || mode == GameMode.Tutorial || (mode == GameMode.Practice && practiceFeeder);
         rightPlayer.aiDifficulty = AiDifficultyForCurrentMode();
         ApplyCharacterStats(leftPlayer);
@@ -1769,13 +1811,15 @@ public sealed class FireChampionGame : MonoBehaviour
 
         p.swingConsumed = true;
         p.swingActiveTimer = 0;
-        profile.RecordHumanShot(p.side == Side.Left, shot);
+        if (FireChampionAiController.ShouldRecordHumanShot(mode, p.side))
+        {
+            profile.RecordHumanShot(true, shot, balance.ai.habitRecentWindowSamples);
+        }
         stats.rallyHits++;
         stats.longestRally = Mathf.Max(stats.longestRally, stats.rallyHits);
         if (mode == GameMode.Tutorial && p.side == Side.Left)
         {
-            tutorialLeftHits++;
-            tutorialLastLeftShot = shot;
+            tutorialProgress.RecordLeftHit(shot);
         }
 
         float hitEnergy = goodTiming ? gameplay.energy.goodHitGain : gameplay.energy.normalHitGain;
@@ -2011,7 +2055,7 @@ public sealed class FireChampionGame : MonoBehaviour
             bool practiceFeedbackShown = mode == GameMode.Practice && TryEvaluatePracticeLanding(reason);
             if (mode == GameMode.Tutorial)
             {
-                MarkTutorialFailure(reason);
+                tutorialProgress.MarkFailure(reason);
             }
 
             BeginServe(Side.Left);
@@ -2119,150 +2163,44 @@ public sealed class FireChampionGame : MonoBehaviour
 
     private void UpdateTutorialProgress()
     {
-        if (mode != GameMode.Tutorial || tutorialStep >= TutorialCoachData.StepCount)
+        if (mode != GameMode.Tutorial)
         {
             return;
         }
 
-        tutorialMoved = tutorialMoved || Mathf.Abs(leftInput.horizontal) > 0;
-        tutorialJumped = tutorialJumped || leftInput.jumpPressed;
-
-        if (tutorialStep == 0 && tutorialMoved && tutorialJumped)
+        tutorialProgress.RecordInput(leftInput);
+        TutorialProgressResult result = tutorialProgress.Evaluate(waitingForServe, lastHitter, CurrentTutorialSkillUses());
+        if (result.advanced)
         {
-            AdvanceTutorial("移动和跳跃完成");
-        }
-        else if (tutorialStep == 1 && !waitingForServe && lastHitter == Side.Left)
-        {
-            AdvanceTutorial("发球完成");
-        }
-        else if (tutorialStep == 2 && tutorialLeftHits > 0)
-        {
-            AdvanceTutorial("成功击球");
-        }
-        else if (tutorialStep == 3 && tutorialLastLeftShot == ShotType.Smash)
-        {
-            AdvanceTutorial("扣杀完成");
-        }
-        else if (tutorialStep == 4 && stats != null && stats.skillsUsed > tutorialSkillBaseline)
-        {
-            tutorialStep = TutorialCoachData.StepCount;
-            tutorialStepTimer = 0;
-            tutorialRecoveryHint = "";
-            ShowBanner("教程完成，可以自由练习或返回主菜单");
+            ShowBanner(result.message);
         }
     }
 
     private void UpdateTutorialCoachTimer(float dt)
     {
-        if (mode != GameMode.Tutorial || tutorialStep >= TutorialCoachData.StepCount)
+        if (mode != GameMode.Tutorial)
         {
-            tutorialRecoveryHint = "";
-            tutorialFailureReason = "";
+            tutorialProgress.ClearTransientHints();
             return;
         }
 
-        tutorialStepTimer += dt;
-        TutorialCoachStep step = TutorialCoachData.Step(tutorialStep);
-        if (!string.IsNullOrEmpty(tutorialFailureReason))
-        {
-            tutorialRecoveryHint = "刚才" + tutorialFailureReason + "。 " + step.stuckHint;
-        }
-        else
-        {
-            tutorialRecoveryHint = tutorialStepTimer >= 7.5f ? step.stuckHint : "";
-        }
-    }
-
-    private void MarkTutorialFailure(string reason)
-    {
-        tutorialFailureReason = string.IsNullOrEmpty(reason) ? "回合中断" : reason;
-        tutorialStepTimer = 7.5f;
+        tutorialProgress.UpdateCoachTimer(dt);
     }
 
     private void AdvanceTutorial(string message)
     {
-        tutorialStep = Mathf.Min(tutorialStep + 1, TutorialCoachData.StepCount);
-        tutorialStepTimer = 0;
-        tutorialRecoveryHint = "";
-        tutorialFailureReason = "";
-        ShowBanner(message);
+        TutorialProgressResult result = tutorialProgress.Advance(message);
+        ShowBanner(result.message);
     }
 
     private void ResetTutorialState()
     {
-        tutorialStep = 0;
-        tutorialLeftHits = 0;
-        tutorialSkillBaseline = stats == null ? 0 : stats.skillsUsed;
-        tutorialMoved = false;
-        tutorialJumped = false;
-        tutorialLastLeftShot = ShotType.Flat;
-        tutorialStepTimer = 0;
-        tutorialRecoveryHint = "";
-        tutorialFailureReason = "";
+        tutorialProgress.Reset(CurrentTutorialSkillUses());
     }
 
-    private string TutorialText()
+    private int CurrentTutorialSkillUses()
     {
-        if (tutorialStep < TutorialCoachData.StepCount)
-        {
-            return TutorialCoachData.Step(tutorialStep).instruction;
-        }
-
-        return "教程完成。继续练习回合，或返回主菜单进入快速比赛/本地双人。";
-    }
-
-    private string TutorialProgressText()
-    {
-        if (tutorialStep == 0)
-        {
-            return "进度: 移动 " + DoneText(tutorialMoved) + " · 跳跃 " + DoneText(tutorialJumped);
-        }
-
-        if (tutorialStep == 1)
-        {
-            return waitingForServe ? "进度: 等待发球，按 F 出球" : "进度: 发球已完成";
-        }
-
-        if (tutorialStep == 2)
-        {
-            return "进度: 已成功击球 " + tutorialLeftHits + " 次";
-        }
-
-        if (tutorialStep == 3)
-        {
-            return "进度: 最近一次击球 " + ShotLabel(tutorialLastLeftShot);
-        }
-
-        if (tutorialStep == 4)
-        {
-            int skillUses = stats == null ? 0 : Mathf.Max(0, stats.skillsUsed - tutorialSkillBaseline);
-            return "进度: 技能使用 " + skillUses + " 次 · 当前能量 " + leftPlayer.energy.ToString("0.0") + "/" + gameplay.energy.maxEnergy.ToString("0.#");
-        }
-
-        return "进度: 教程完成";
-    }
-
-    private string TutorialHintText()
-    {
-        if (tutorialStep < TutorialCoachData.StepCount)
-        {
-            return TutorialCoachData.Step(tutorialStep).hint;
-        }
-
-        return "可以继续练习，也可以返回主菜单开始正式比赛。";
-    }
-
-    private string DoneText(bool done)
-    {
-        return done ? "完成" : "未完成";
-    }
-
-    private string ShotLabel(ShotType shot)
-    {
-        if (shot == ShotType.High) return "高远/挑高";
-        if (shot == ShotType.Drop) return "短吊";
-        if (shot == ShotType.Smash) return "扣杀";
-        return "平抽";
+        return stats == null ? 0 : stats.skillsUsed;
     }
 
     private GameInput BuildAiInput(PlayerActor ai, PlayerActor opponent, float dt)
@@ -2311,14 +2249,7 @@ public sealed class FireChampionGame : MonoBehaviour
 
     private bool CrossedNetTooLow(Vector2 oldPosition, Vector2 newPosition)
     {
-        if ((oldPosition.x < -NetWidth && newPosition.x >= -NetWidth) || (oldPosition.x > NetWidth && newPosition.x <= NetWidth))
-        {
-            float t = Mathf.InverseLerp(oldPosition.x, newPosition.x, 0);
-            float y = Mathf.Lerp(oldPosition.y, newPosition.y, t);
-            return y < NetHeight;
-        }
-
-        return false;
+        return FireChampionCourtCollision.CrossedNetTooLow(oldPosition, newPosition, NetHeight);
     }
 
     private Vector2 RacketPosition(PlayerActor p)
@@ -2353,6 +2284,11 @@ public sealed class FireChampionGame : MonoBehaviour
         input.swingPressed = networkSwingPulseTimer > 0;
         input.skillPressed = networkSkillPulseTimer > 0;
         network.SendInput(input);
+        ReceiveNetworkSnapshot();
+    }
+
+    private void ReceiveNetworkSnapshot()
+    {
         GameSnapshot snapshot;
         if (network.TryGetSnapshot(out snapshot))
         {
@@ -2397,11 +2333,23 @@ public sealed class FireChampionGame : MonoBehaviour
         s.hardCap = rules.hardCap;
         s.bestOf = rules.bestOf;
         s.outOfBounds = rules.outOfBounds;
+        MatchStats safeStats = stats ?? new MatchStats();
+        s.matchWinner = matchOver ? (lastMatchPlayerWon ? 0 : 1) : -1;
+        s.rallyHits = safeStats.rallyHits;
+        s.longestRally = safeStats.longestRally;
+        s.smashes = safeStats.smashes;
+        s.smashWinners = safeStats.smashWinners;
+        s.errors = safeStats.errors;
+        s.skillsUsed = safeStats.skillsUsed;
+        s.serveFaults = safeStats.serveFaults;
         return s;
     }
 
     private void ApplySnapshot(GameSnapshot s)
     {
+        FireChampionNetworkMatchTransition networkTransition = mode == GameMode.NetworkClient
+            ? networkMatchSync.Observe(s)
+            : new FireChampionNetworkMatchTransition();
         leftPlayer.x = s.leftX;
         leftPlayer.y = s.leftY;
         leftPlayer.facing = s.leftFacing;
@@ -2431,6 +2379,11 @@ public sealed class FireChampionGame : MonoBehaviour
             ApplyCharacterStats(rightPlayer);
         }
 
+        if (s.hasMatchState)
+        {
+            stats = s.CreateMatchStats();
+        }
+
         leftScore = s.leftScore;
         rightScore = s.rightScore;
         leftPlayer.energy = s.leftEnergy;
@@ -2440,52 +2393,61 @@ public sealed class FireChampionGame : MonoBehaviour
         leftGames = s.leftGames;
         rightGames = s.rightGames;
         matchOver = s.matchOver;
+        if (mode == GameMode.NetworkClient && networkTransition.activeMatch)
+        {
+            if (screen == ScreenState.Summary)
+            {
+                summaryTitle = "";
+                summaryDetails = "";
+                lastMatchPlayerWon = false;
+                paused = false;
+                screen = ScreenState.Playing;
+            }
+
+            return;
+        }
+
         if (s.matchOver)
         {
-            summaryTitle = string.IsNullOrEmpty(s.summaryTitle) ? "比赛结束" : s.summaryTitle;
-            summaryDetails = string.IsNullOrEmpty(s.summaryDetails) ? "比分 " + leftScore + ":" + rightScore : s.summaryDetails;
+            if (mode == GameMode.NetworkClient)
+            {
+                lastMatchPlayerWon = networkTransition.localPlayerWon;
+                if (networkTransition.shouldRecordCompletion)
+                {
+                    FireChampionMatchCompletion completion = FireChampionMatchFlow.ApplyCompletedMatch(
+                        profile,
+                        GameMode.NetworkClient,
+                        0,
+                        networkTransition.winner,
+                        leftScore,
+                        rightScore,
+                        leftGames,
+                        rightGames,
+                        stats,
+                        Side.Right);
+                    summaryTitle = completion.summaryTitle;
+                    summaryDetails = completion.summaryDetails;
+                    if (!qaSuppressProfileSave)
+                    {
+                        ProfileStore.Save(profile);
+                    }
+                }
+                else
+                {
+                    summaryTitle = FireChampionNetworkMatchSync.LocalSummaryTitle(lastMatchPlayerWon);
+                    summaryDetails = string.IsNullOrEmpty(s.summaryDetails)
+                        ? "比分 " + leftScore + ":" + rightScore + "，局分 " + leftGames + ":" + rightGames + "。"
+                        : s.summaryDetails;
+                }
+            }
+            else
+            {
+                summaryTitle = string.IsNullOrEmpty(s.summaryTitle) ? "比赛结束" : s.summaryTitle;
+                summaryDetails = string.IsNullOrEmpty(s.summaryDetails) ? "比分 " + leftScore + ":" + rightScore : s.summaryDetails;
+            }
+
             screen = ScreenState.Summary;
         }
-    }
-
-    private void DrawCourtSurface(Vector2 leftBase, Vector2 rightBase)
-    {
-        FireChampionMatchRenderer.DrawCourtSurface(WorldRenderContext(), leftBase, rightBase);
-    }
-
-    private void DrawNet()
-    {
-        FireChampionMatchRenderer.DrawNet(WorldRenderContext());
-    }
-
-    private void DrawPracticeTarget()
-    {
-        FireChampionMatchRenderer.DrawPracticeTarget(WorldRenderContext());
-    }
-
-    private void DrawTutorialTargetMarker()
-    {
-        FireChampionMatchRenderer.DrawTutorialTargetMarker(WorldRenderContext());
-    }
-
-    private void DrawStickman(PlayerActor p, Color accent)
-    {
-        FireChampionMatchRenderer.DrawPlayer(WorldRenderContext(), p, accent, RacketPosition(p));
-    }
-
-    private void DrawShuttle()
-    {
-        FireChampionMatchRenderer.DrawShuttle(WorldRenderContext());
-    }
-
-    private void DrawCourtBackdrop()
-    {
-        FireChampionMatchRenderer.DrawCourtBackdrop(WorldRenderContext());
-    }
-
-    private Vector2 WorldToScreen(Vector2 world)
-    {
-        return FireChampionMatchRenderer.WorldToScreen(WorldRenderContext(), world);
     }
 
     private void DrawPanel(float x, float y, float w, float h, Color color)
@@ -2526,35 +2488,6 @@ public sealed class FireChampionGame : MonoBehaviour
     private void DrawCircle(Vector2 center, float radius, float width, Color color)
     {
         FireChampionGuiDrawing.DrawCircle(pixel, center, radius, width, color);
-    }
-
-    private string LabeledText(string label, string value)
-    {
-        GUILayout.BeginHorizontal();
-        GUILayout.Label(label, GUILayout.Width(90));
-        string next = GUILayout.TextField(value, GUILayout.Width(230));
-        GUILayout.EndHorizontal();
-        return next;
-    }
-
-    private float LabeledSlider(string label, float value, float min, float max)
-    {
-        GUILayout.BeginHorizontal();
-        GUILayout.Label(label + ": " + value.ToString("0.00"), GUILayout.Width(145));
-        float next = GUILayout.HorizontalSlider(value, min, max, GUILayout.Width(230));
-        GUILayout.EndHorizontal();
-        return next;
-    }
-
-    private void DrawBindingRow(string label, string target, KeyCode current)
-    {
-        GUILayout.BeginHorizontal();
-        GUILayout.Label(label, GUILayout.Width(90));
-        if (GUILayout.Button(current.ToString(), GUILayout.Width(140)))
-        {
-            rebindTarget = target;
-        }
-        GUILayout.EndHorizontal();
     }
 
     private void CaptureRebindKey()
@@ -2601,13 +2534,7 @@ public sealed class FireChampionGame : MonoBehaviour
 
     private int ParsePort()
     {
-        int port;
-        if (!int.TryParse(portText, out port))
-        {
-            port = balance.network.defaultPort;
-        }
-
-        return Mathf.Clamp(port, balance.network.portMin, balance.network.portMax);
+        return FireChampionNetworkMenuRenderer.ClampPort(portText, balance.network.defaultPort, balance.network.portMin, balance.network.portMax);
     }
 
     private string ModeName(GameMode currentMode)

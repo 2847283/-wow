@@ -8,10 +8,20 @@ public struct FireChampionMatchCompletion
 
 public static class FireChampionMatchFlow
 {
-    public static FireChampionMatchCompletion ApplyCompletedMatch(ProfileData profile, GameMode mode, int tournamentRound, Side winner, int leftScore, int rightScore, int leftGames, int rightGames, MatchStats stats)
+    public static FireChampionMatchCompletion ApplyCompletedMatch(
+        ProfileData profile,
+        GameMode mode,
+        int tournamentRound,
+        Side winner,
+        int leftScore,
+        int rightScore,
+        int leftGames,
+        int rightGames,
+        MatchStats stats,
+        Side playerSide = Side.Left)
     {
         FireChampionMatchCompletion completion = new FireChampionMatchCompletion();
-        completion.playerWon = winner == Side.Left;
+        completion.playerWon = winner == playerSide;
         completion.summaryTitle = completion.playerWon ? "胜利！" : "惜败";
 
         if (completion.playerWon)

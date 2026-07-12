@@ -66,6 +66,7 @@ public sealed class ProfileData
     public int aiHighSamples;
     public int aiFlatSamples;
     public int aiSmashSamples;
+    public string aiRecentShotHistory = "";
     public float aiHighRatio;
     public float aiFlatRatio;
     public float aiSmashRatio;
@@ -81,27 +82,32 @@ public sealed class ProfileData
 
     public void RecordHumanShot(bool isPrimaryPlayer, ShotType shot)
     {
+        RecordHumanShot(isPrimaryPlayer, shot, FireChampionShotHabitMemory.FallbackWindowSamples);
+    }
+
+    public void RecordHumanShot(bool isPrimaryPlayer, ShotType shot, int recentWindowSamples)
+    {
         if (!isPrimaryPlayer)
         {
             return;
         }
 
-        if (shot == ShotType.High) aiHighSamples++;
-        else if (shot == ShotType.Smash) aiSmashSamples++;
-        else aiFlatSamples++;
-
-        int total = TotalAiSamples();
-        if (total > 0)
-        {
-            aiHighRatio = aiHighSamples / (float)total;
-            aiFlatRatio = aiFlatSamples / (float)total;
-            aiSmashRatio = aiSmashSamples / (float)total;
-        }
+        FireChampionShotHabitMemory.Record(this, shot, recentWindowSamples);
     }
 
     public int TotalAiSamples()
     {
         return aiHighSamples + aiFlatSamples + aiSmashSamples;
+    }
+
+    public int RecentAiSamples()
+    {
+        return FireChampionShotHabitMemory.RecentSampleCount(this);
+    }
+
+    public void NormalizeAiMemory(int recentWindowSamples)
+    {
+        FireChampionShotHabitMemory.Normalize(this, recentWindowSamples);
     }
 
     public float DominantShotBias()
@@ -114,6 +120,7 @@ public sealed class ProfileData
         aiHighSamples = 0;
         aiFlatSamples = 0;
         aiSmashSamples = 0;
+        aiRecentShotHistory = "";
         aiHighRatio = 0;
         aiFlatRatio = 0;
         aiSmashRatio = 0;
@@ -266,11 +273,15 @@ public sealed class ProfileData
 
 public static class ProfileStore
 {
-    private const string FileName = "fire_champion_profile.json";
+    public const string FileName = "fire_champion_profile.json";
 
     public static string LastStatus { get; private set; } = "尚未读取档案";
 
     public static bool LastOperationSucceeded { get; private set; } = true;
+
+    public static bool LastRecoveryUsed { get; private set; }
+
+    public static bool LastPrimaryRepairSucceeded { get; private set; } = true;
 
     public static string DataDirectory
     {
@@ -290,28 +301,59 @@ public static class ProfileStore
 
     public static ProfileData Load()
     {
-        string path = ProfilePath;
-        if (!File.Exists(path))
+        return LoadFromPath(ProfilePath);
+    }
+
+    public static ProfileData LoadFromDirectory(string directory)
+    {
+        return LoadFromPath(ProfilePathForDirectory(directory));
+    }
+
+    private static ProfileData LoadFromPath(string path)
+    {
+        string backupPath = path + FireChampionAtomicFileStore.BackupSuffix;
+        if (!File.Exists(path) && !File.Exists(backupPath))
         {
+            LastRecoveryUsed = false;
+            LastPrimaryRepairSucceeded = true;
             SetStatus(true, "未找到旧档案，已创建新档案");
             return new ProfileData();
         }
 
         try
         {
-            ProfileData data = JsonUtility.FromJson<ProfileData>(File.ReadAllText(path));
-            if (data == null)
+            string json;
+            bool recovered;
+            bool repaired;
+            string failure;
+            if (!FireChampionAtomicFileStore.TryReadValidatedText(path, IsValidProfileJson, out json, out recovered, out repaired, out failure))
             {
-                data = new ProfileData();
+                LastRecoveryUsed = false;
+                LastPrimaryRepairSucceeded = false;
+                SetStatus(false, "主档案和备份均读取失败，已使用新档案: " + failure);
+                return new ProfileData();
             }
 
+            ProfileData data = JsonUtility.FromJson<ProfileData>(json);
             if (data.p1 == null) data.p1 = KeyBinding.DefaultP1();
             if (data.p2 == null) data.p2 = KeyBinding.DefaultP2();
-            SetStatus(true, "档案已读取");
+            LastRecoveryUsed = recovered;
+            LastPrimaryRepairSucceeded = repaired;
+            if (recovered)
+            {
+                SetStatus(true, repaired ? "主档案损坏，已从备份恢复并修复" : "主档案损坏，已从备份恢复；主文件修复失败");
+            }
+            else
+            {
+                SetStatus(true, "档案已读取");
+            }
+
             return data;
         }
         catch (Exception ex)
         {
+            LastRecoveryUsed = false;
+            LastPrimaryRepairSucceeded = false;
             SetStatus(false, "档案读取失败，已使用新档案: " + ex.Message);
             return new ProfileData();
         }
@@ -319,10 +361,34 @@ public static class ProfileStore
 
     public static bool Save(ProfileData data)
     {
+        return SaveToPath(data, ProfilePath);
+    }
+
+    public static bool SaveToDirectory(ProfileData data, string directory)
+    {
+        return SaveToPath(data, ProfilePathForDirectory(directory));
+    }
+
+    private static bool SaveToPath(ProfileData data, string path)
+    {
         try
         {
-            Directory.CreateDirectory(DataDirectory);
-            File.WriteAllText(ProfilePath, JsonUtility.ToJson(data, true));
+            if (data == null)
+            {
+                throw new ArgumentNullException(nameof(data));
+            }
+
+            string failure;
+            if (!FireChampionAtomicFileStore.WriteTextWithBackup(path, JsonUtility.ToJson(data, true), out failure))
+            {
+                LastRecoveryUsed = false;
+                LastPrimaryRepairSucceeded = false;
+                SetStatus(false, "档案保存失败: " + failure);
+                return false;
+            }
+
+            LastRecoveryUsed = false;
+            LastPrimaryRepairSucceeded = true;
             SetStatus(true, "档案已保存");
             return true;
         }
@@ -331,6 +397,32 @@ public static class ProfileStore
             SetStatus(false, "档案保存失败: " + ex.Message);
             return false;
         }
+    }
+
+    private static bool IsValidProfileJson(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return false;
+        }
+
+        try
+        {
+            ProfileData parsed = JsonUtility.FromJson<ProfileData>(json);
+            return parsed != null
+                && json.IndexOf("\"nickname\"", StringComparison.Ordinal) >= 0
+                && json.IndexOf("\"p1\"", StringComparison.Ordinal) >= 0
+                && json.IndexOf("\"p2\"", StringComparison.Ordinal) >= 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string ProfilePathForDirectory(string directory)
+    {
+        return Path.Combine(Path.GetFullPath(directory), FileName);
     }
 
     private static void SetStatus(bool succeeded, string message)

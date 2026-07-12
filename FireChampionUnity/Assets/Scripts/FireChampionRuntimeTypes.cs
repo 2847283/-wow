@@ -240,6 +240,8 @@ public sealed class PlayerActor
     public float aiDifficulty;
     public float aiThinkTimer;
     public float aiTargetX;
+    public bool aiJumpOpportunityActive;
+    public bool aiSwingOpportunityActive;
 
     public PlayerActor(Side side, int characterIndex, float startX)
     {
@@ -269,6 +271,8 @@ public sealed class PlayerActor
         ultimateTimer = 0;
         endLag = 0;
         aiTargetX = startX;
+        aiJumpOpportunityActive = false;
+        aiSwingOpportunityActive = false;
     }
 }
 
@@ -364,6 +368,15 @@ public sealed class GameSnapshot
     public int hardCap;
     public int bestOf;
     public bool outOfBounds;
+    public bool hasMatchState;
+    public int matchWinner = -1;
+    public int rallyHits;
+    public int longestRally;
+    public int smashes;
+    public int smashWinners;
+    public int errors;
+    public int skillsUsed;
+    public int serveFaults;
 
     public string Encode()
     {
@@ -382,7 +395,10 @@ public sealed class GameSnapshot
             abilitiesEnabled ? "1" : "0", courtModifiersEnabled ? "1" : "0", ballSpin.ToString(c),
             leftCosmetic.ToString(c), rightCosmetic.ToString(c),
             pointsToWin.ToString(c), winBy.ToString(c), hardCap.ToString(c), bestOf.ToString(c),
-            outOfBounds ? "1" : "0"
+            outOfBounds ? "1" : "0",
+            matchWinner.ToString(c), rallyHits.ToString(c), longestRally.ToString(c),
+            smashes.ToString(c), smashWinners.ToString(c), errors.ToString(c),
+            skillsUsed.ToString(c), serveFaults.ToString(c)
         });
     }
 
@@ -455,7 +471,54 @@ public sealed class GameSnapshot
             snapshot.hasMetadata = true;
         }
 
+        if (p.Length >= 42)
+        {
+            ok = int.TryParse(p[34], out snapshot.matchWinner)
+                && int.TryParse(p[35], out snapshot.rallyHits)
+                && int.TryParse(p[36], out snapshot.longestRally)
+                && int.TryParse(p[37], out snapshot.smashes)
+                && int.TryParse(p[38], out snapshot.smashWinners)
+                && int.TryParse(p[39], out snapshot.errors)
+                && int.TryParse(p[40], out snapshot.skillsUsed)
+                && int.TryParse(p[41], out snapshot.serveFaults);
+            if (!ok)
+            {
+                return false;
+            }
+
+            snapshot.hasMatchState = true;
+        }
+
         return true;
+    }
+
+    public Side WinnerSide()
+    {
+        if (hasMatchState && (matchWinner == 0 || matchWinner == 1))
+        {
+            return matchWinner == 0 ? Side.Left : Side.Right;
+        }
+
+        if (leftGames != rightGames)
+        {
+            return leftGames > rightGames ? Side.Left : Side.Right;
+        }
+
+        return leftScore >= rightScore ? Side.Left : Side.Right;
+    }
+
+    public MatchStats CreateMatchStats()
+    {
+        return new MatchStats
+        {
+            rallyHits = rallyHits,
+            longestRally = longestRally,
+            smashes = smashes,
+            smashWinners = smashWinners,
+            errors = errors,
+            skillsUsed = skillsUsed,
+            serveFaults = serveFaults
+        };
     }
 
     private static string Escape(string value)

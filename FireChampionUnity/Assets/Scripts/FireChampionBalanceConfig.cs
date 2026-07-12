@@ -497,6 +497,22 @@ public sealed class BalanceVisualTuning
     public float courtGlowAlpha = 0.34f;
     public float playerShadowWidth = 38.0f;
     public float playerShadowHeight = 10.0f;
+    public float playerShadowAlpha = 0.34f;
+    public float shadowMinScale = 0.56f;
+    public float shadowFullHeight = 1.8f;
+    public float shadowAirAlphaMultiplier = 0.48f;
+    public float idleBobPixels = 2.4f;
+    public float idleBobFrequency = 2.8f;
+    public float airborneScaleX = 0.96f;
+    public float airborneScaleY = 1.06f;
+    public float airborneTiltDegrees = 4.5f;
+    public float airborneFullTiltVelocity = 6.5f;
+    public float swingLeanDegrees = 8.0f;
+    public float swingScaleX = 1.04f;
+    public float swingScaleY = 0.96f;
+    public float swingForwardPixels = 5.0f;
+    public float skillPulseScale = 0.025f;
+    public float skillPulseFrequency = 9.0f;
     public float skillAuraWidth = 48.0f;
     public float skillAuraHeight = 14.0f;
     public float skillAuraAlpha = 0.32f;
@@ -522,6 +538,22 @@ public sealed class BalanceVisualTuning
         courtGlowAlpha = ClampAlphaWithDefault(courtGlowAlpha, defaults.courtGlowAlpha);
         if (playerShadowWidth <= 0.0f) playerShadowWidth = defaults.playerShadowWidth;
         if (playerShadowHeight <= 0.0f) playerShadowHeight = defaults.playerShadowHeight;
+        playerShadowAlpha = ClampAlphaWithDefault(playerShadowAlpha, defaults.playerShadowAlpha);
+        shadowMinScale = ClampScaleWithDefault(shadowMinScale, defaults.shadowMinScale);
+        if (shadowFullHeight <= 0.0f) shadowFullHeight = defaults.shadowFullHeight;
+        shadowAirAlphaMultiplier = ClampAlphaWithDefault(shadowAirAlphaMultiplier, defaults.shadowAirAlphaMultiplier);
+        if (idleBobPixels <= 0.0f) idleBobPixels = defaults.idleBobPixels;
+        if (idleBobFrequency <= 0.0f) idleBobFrequency = defaults.idleBobFrequency;
+        airborneScaleX = ClampScaleWithDefault(airborneScaleX, defaults.airborneScaleX);
+        airborneScaleY = ClampScaleWithDefault(airborneScaleY, defaults.airborneScaleY);
+        if (airborneTiltDegrees <= 0.0f) airborneTiltDegrees = defaults.airborneTiltDegrees;
+        if (airborneFullTiltVelocity <= 0.0f) airborneFullTiltVelocity = defaults.airborneFullTiltVelocity;
+        if (swingLeanDegrees <= 0.0f) swingLeanDegrees = defaults.swingLeanDegrees;
+        swingScaleX = ClampScaleWithDefault(swingScaleX, defaults.swingScaleX);
+        swingScaleY = ClampScaleWithDefault(swingScaleY, defaults.swingScaleY);
+        if (swingForwardPixels <= 0.0f) swingForwardPixels = defaults.swingForwardPixels;
+        if (skillPulseScale <= 0.0f) skillPulseScale = defaults.skillPulseScale;
+        if (skillPulseFrequency <= 0.0f) skillPulseFrequency = defaults.skillPulseFrequency;
         if (skillAuraWidth <= 0.0f) skillAuraWidth = defaults.skillAuraWidth;
         if (skillAuraHeight <= 0.0f) skillAuraHeight = defaults.skillAuraHeight;
         skillAuraAlpha = ClampAlphaWithDefault(skillAuraAlpha, defaults.skillAuraAlpha);
@@ -544,6 +576,16 @@ public sealed class BalanceVisualTuning
         }
 
         return Mathf.Clamp01(value);
+    }
+
+    private static float ClampScaleWithDefault(float value, float fallback)
+    {
+        if (value <= 0.0f)
+        {
+            value = fallback;
+        }
+
+        return Mathf.Clamp(value, 0.25f, 2.0f);
     }
 }
 
@@ -763,7 +805,9 @@ public sealed class BalanceAi
     public float centerThreatRange = 1.0f;
     public float thinkIntervalEasy = 0.18f;
     public float thinkIntervalHard = 0.045f;
-    public float habitThreshold = 0.3f;
+    public int habitMinimumSamples = 9;
+    public int habitRecentWindowSamples = 36;
+    public float habitThreshold = 0.45f;
     public float habitOffset = 0.55f;
     public float highThreatY = 1.25f;
     public float highThreatOffsetEasy = 0.16f;
@@ -797,6 +841,8 @@ public sealed class BalanceAi
     public float skillHoldChanceHard = 0.72f;
     public float skillUseChanceEasy = 0.22f;
     public float skillUseChanceHard = 0.68f;
+    public float skillThreatDistance = 2.65f;
+    public float skillRepositionDistance = 1.45f;
     public int adaptationBannerSampleThreshold = 8;
     public float adaptationBannerChancePerSecond = 0.08f;
     public float smashableYEasy = 1.55f;
@@ -823,12 +869,17 @@ public sealed class BalanceAi
     public float homeX = 5.15f;
     public float clampInner = 0.85f;
     public float clampBackMargin = 0.75f;
+    public BalanceAiRoleStyle[] roleStyles = CreateDefaultRoleStyles();
 
     public void Normalize(BalanceAi defaults)
     {
         if (tutorialDifficulty <= 0.0f) tutorialDifficulty = defaults.tutorialDifficulty;
         if (practiceDifficulty <= 0.0f) practiceDifficulty = defaults.practiceDifficulty;
         if (quickMatchDifficulty <= 0.0f) quickMatchDifficulty = defaults.quickMatchDifficulty;
+        if (habitMinimumSamples < 1) habitMinimumSamples = defaults.habitMinimumSamples;
+        if (habitRecentWindowSamples <= 0) habitRecentWindowSamples = defaults.habitRecentWindowSamples;
+        habitRecentWindowSamples = FireChampionShotHabitMemory.NormalizeWindowSize(habitRecentWindowSamples, habitMinimumSamples);
+        habitThreshold = Mathf.Clamp(habitThreshold, 0.34f, 1.0f);
         pressureSmashChanceBonus = Mathf.Clamp01(pressureSmashChanceBonus);
         if (tacticalDropOpponentBackX <= 0.0f) tacticalDropOpponentBackX = defaults.tacticalDropOpponentBackX;
         if (tacticalDropMaxY <= 0.0f) tacticalDropMaxY = defaults.tacticalDropMaxY;
@@ -839,6 +890,96 @@ public sealed class BalanceAi
         tacticalLiftChanceEasy = Mathf.Clamp01(tacticalLiftChanceEasy);
         tacticalLiftChanceHard = Mathf.Clamp01(tacticalLiftChanceHard);
         if (tacticalLiftChanceHard < tacticalLiftChanceEasy) tacticalLiftChanceHard = defaults.tacticalLiftChanceHard;
+        if (skillThreatDistance <= 0.0f) skillThreatDistance = defaults.skillThreatDistance;
+        if (skillRepositionDistance <= 0.0f) skillRepositionDistance = defaults.skillRepositionDistance;
+        NormalizeRoleStyles(defaults.roleStyles);
+    }
+
+    public static BalanceAiRoleStyle[] CreateDefaultRoleStyles()
+    {
+        return new[]
+        {
+            new BalanceAiRoleStyle("CORE", 1.0f, 1.0f, 1.0f, 1.15f, 1.0f),
+            new BalanceAiRoleStyle("DASH", 0.70f, 0.75f, 0.90f, 0.85f, 0.65f),
+            new BalanceAiRoleStyle("HEAVY", 0.55f, 0.85f, 1.45f, 1.15f, 1.25f),
+            new BalanceAiRoleStyle("TRICK", 1.65f, 1.20f, 0.72f, 1.05f, 1.0f)
+        };
+    }
+
+    private void NormalizeRoleStyles(BalanceAiRoleStyle[] defaults)
+    {
+        if (roleStyles == null || roleStyles.Length == 0)
+        {
+            roleStyles = defaults;
+            return;
+        }
+
+        for (int i = 0; i < roleStyles.Length; i++)
+        {
+            BalanceAiRoleStyle fallback = FindDefaultRoleStyle(defaults, roleStyles[i] == null ? "" : roleStyles[i].code);
+            if (roleStyles[i] == null)
+            {
+                roleStyles[i] = fallback;
+            }
+            else
+            {
+                roleStyles[i].Normalize(fallback);
+            }
+        }
+    }
+
+    private static BalanceAiRoleStyle FindDefaultRoleStyle(BalanceAiRoleStyle[] defaults, string code)
+    {
+        for (int i = 0; i < defaults.Length; i++)
+        {
+            if (string.Equals(defaults[i].code, code, StringComparison.OrdinalIgnoreCase))
+            {
+                return defaults[i];
+            }
+        }
+
+        return defaults[0];
+    }
+}
+
+[Serializable]
+public sealed class BalanceAiRoleStyle
+{
+    public string code = "CORE";
+    public float dropChanceMultiplier = 1.0f;
+    public float liftChanceMultiplier = 1.0f;
+    public float smashChanceMultiplier = 1.0f;
+    public float skillNearMultiplier = 1.0f;
+    public float skillRepositionMultiplier = 1.0f;
+
+    public BalanceAiRoleStyle()
+    {
+    }
+
+    public BalanceAiRoleStyle(string code, float drop, float lift, float smash, float skillNear, float skillReposition)
+    {
+        this.code = code;
+        dropChanceMultiplier = drop;
+        liftChanceMultiplier = lift;
+        smashChanceMultiplier = smash;
+        skillNearMultiplier = skillNear;
+        skillRepositionMultiplier = skillReposition;
+    }
+
+    public void Normalize(BalanceAiRoleStyle defaults)
+    {
+        defaults = defaults ?? new BalanceAiRoleStyle();
+        if (string.IsNullOrWhiteSpace(code)) code = defaults.code;
+        dropChanceMultiplier = NormalizeMultiplier(dropChanceMultiplier, defaults.dropChanceMultiplier);
+        liftChanceMultiplier = NormalizeMultiplier(liftChanceMultiplier, defaults.liftChanceMultiplier);
+        smashChanceMultiplier = NormalizeMultiplier(smashChanceMultiplier, defaults.smashChanceMultiplier);
+        skillNearMultiplier = NormalizeMultiplier(skillNearMultiplier, defaults.skillNearMultiplier);
+        skillRepositionMultiplier = NormalizeMultiplier(skillRepositionMultiplier, defaults.skillRepositionMultiplier);
+    }
+
+    private static float NormalizeMultiplier(float value, float fallback)
+    {
+        return value <= 0.0f ? fallback : Mathf.Clamp(value, 0.1f, 3.0f);
     }
 }
 

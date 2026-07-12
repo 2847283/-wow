@@ -34,6 +34,13 @@ public static class FireChampionAiController
         BalanceGameplay gameplay = context.gameplay ?? new BalanceGameplay();
         RulesetConfig rules = context.rules ?? RulesetConfig.Standard();
         ProfileData profile = context.profile ?? new ProfileData();
+        if (profile.RecentAiSamples() == 0 && profile.TotalAiSamples() > 0)
+        {
+            profile.NormalizeAiMemory(tuning.habitRecentWindowSamples);
+        }
+
+        int recentHabitSamples = profile.RecentAiSamples();
+        bool hasReliableHabit = recentHabitSamples >= tuning.habitMinimumSamples;
         ShuttleState shuttle = context.shuttle;
         float skill = Mathf.Clamp01(ai.aiDifficulty);
         bool aiOnRight = ai.side == Side.Right;
@@ -47,7 +54,7 @@ public static class FireChampionAiController
             ai.aiThinkTimer = Mathf.Lerp(tuning.thinkIntervalEasy, tuning.thinkIntervalHard, skill);
             ai.aiTargetX = threatening ? PredictLandingXFor(ai.side, context) : HomeX(tuning, ai.side);
             float habit = profile.DominantShotBias();
-            if (habit > tuning.habitThreshold)
+            if (hasReliableHabit && habit > tuning.habitThreshold)
             {
                 ai.aiTargetX += ai.side == Side.Right ? tuning.habitOffset : -tuning.habitOffset;
             }
@@ -57,11 +64,11 @@ public static class FireChampionAiController
                 ai.aiTargetX += (aiOnRight ? -1.0f : 1.0f) * Mathf.Lerp(tuning.highThreatOffsetEasy, tuning.highThreatOffsetHard, skill);
             }
 
-            if (profile.aiSmashRatio > tuning.smashRatioThreshold)
+            if (hasReliableHabit && profile.aiSmashRatio > tuning.smashRatioThreshold)
             {
                 ai.aiTargetX += aiOnRight ? tuning.smashCounterOffset : -tuning.smashCounterOffset;
             }
-            else if (profile.aiFlatRatio > tuning.flatRatioThreshold)
+            else if (hasReliableHabit && profile.aiFlatRatio > tuning.flatRatioThreshold)
             {
                 ai.aiTargetX += aiOnRight ? -tuning.flatCounterOffset : tuning.flatCounterOffset;
             }
@@ -86,21 +93,35 @@ public static class FireChampionAiController
         float hitRadius = context.character == null ? 0.82f : context.character.hitRadius;
         bool ballComing = movingTowardAi && (aiOnRight ? shuttle.position.x > -tuning.ballComingLaneOffset : shuttle.position.x < tuning.ballComingLaneOffset);
         bool closeLane = Mathf.Abs(shuttle.position.x - ai.x) < Mathf.Lerp(tuning.closeLaneEasy, tuning.closeLaneHard, skill);
-        if (ballComing && closeLane && shuttle.position.y > tuning.jumpBallY)
+        bool jumpOpportunity = ballComing && closeLane && shuttle.position.y > tuning.jumpBallY;
+        if (!jumpOpportunity)
         {
-            input.jumpPressed = ai.grounded && UnityEngine.Random.value < Mathf.Lerp(tuning.jumpChanceEasy, tuning.jumpChanceHard, skill);
-            if (shuttle.position.y > Mathf.Lerp(tuning.smashPrepYEasy, tuning.smashPrepYHard, skill) && UnityEngine.Random.value < Mathf.Lerp(tuning.smashPrepChanceEasy, tuning.smashPrepChanceHard, skill))
+            ai.aiJumpOpportunityActive = false;
+        }
+        else if (ai.grounded && !ai.aiJumpOpportunityActive)
+        {
+            ai.aiJumpOpportunityActive = true;
+            input.jumpPressed = UnityEngine.Random.value < Mathf.Lerp(tuning.jumpChanceEasy, tuning.jumpChanceHard, skill);
+            if (input.jumpPressed
+                && shuttle.position.y > Mathf.Lerp(tuning.smashPrepYEasy, tuning.smashPrepYHard, skill)
+                && UnityEngine.Random.value < Mathf.Lerp(tuning.smashPrepChanceEasy, tuning.smashPrepChanceHard, skill))
             {
                 input.vertical = -1;
             }
         }
-        else if (ballComing && closeLane && shuttle.position.y < tuning.lowLiftY)
+        if (ballComing && closeLane && shuttle.position.y < tuning.lowLiftY)
         {
             input.vertical = 1;
         }
 
-        if (ballComing && distance < hitRadius * Mathf.Lerp(tuning.swingReachEasy, tuning.swingReachHard, skill))
+        bool swingOpportunity = ballComing && distance < hitRadius * Mathf.Lerp(tuning.swingReachEasy, tuning.swingReachHard, skill);
+        if (!swingOpportunity)
         {
+            ai.aiSwingOpportunityActive = false;
+        }
+        else if (!ai.aiSwingOpportunityActive)
+        {
+            ai.aiSwingOpportunityActive = true;
             input.swingPressed = UnityEngine.Random.value < Mathf.Lerp(tuning.swingChanceEasy, tuning.swingChanceHard, skill);
             if (input.swingPressed && input.vertical == 0)
             {
@@ -113,14 +134,24 @@ public static class FireChampionAiController
             input.skillHeld = true;
         }
 
-        if (rules.abilitiesEnabled && !input.swingPressed && ai.energy >= gameplay.energy.skillCost && UnityEngine.Random.value < context.deltaTime * Mathf.Lerp(tuning.skillUseChanceEasy, tuning.skillUseChanceHard, skill))
+        bool usefulSkillWindow = FireChampionAiRoleTactics.IsUsefulSkillWindow(
+            tuning,
+            context.character,
+            ballComing,
+            distance,
+            Mathf.Abs(diff));
+        if (rules.abilitiesEnabled
+            && !input.swingPressed
+            && usefulSkillWindow
+            && ai.energy >= gameplay.energy.skillCost
+            && UnityEngine.Random.value < context.deltaTime * Mathf.Lerp(tuning.skillUseChanceEasy, tuning.skillUseChanceHard, skill))
         {
             input.skillPressed = true;
         }
 
         FireChampionAiDecision decision = new FireChampionAiDecision();
         decision.input = input;
-        decision.showAdaptationBanner = context.bannerTimer <= 0.0f && profile.TotalAiSamples() > tuning.adaptationBannerSampleThreshold && UnityEngine.Random.value < context.deltaTime * tuning.adaptationBannerChancePerSecond;
+        decision.showAdaptationBanner = context.bannerTimer <= 0.0f && recentHabitSamples > tuning.adaptationBannerSampleThreshold && UnityEngine.Random.value < context.deltaTime * tuning.adaptationBannerChancePerSecond;
         return decision;
     }
 
@@ -128,6 +159,11 @@ public static class FireChampionAiController
     {
         tuning = tuning ?? new BalanceAi();
         return side == Side.Right ? tuning.homeX : -tuning.homeX;
+    }
+
+    public static bool ShouldRecordHumanShot(GameMode mode, Side side)
+    {
+        return side == Side.Left && mode != GameMode.Tutorial;
     }
 
     public static float ClampTargetX(BalanceAi tuning, Side side, float x, float courtHalfWidth)
@@ -168,12 +204,15 @@ public static class FireChampionAiController
     private static void ApplyShotChoice(ref GameInput input, PlayerActor ai, PlayerActor opponent, FireChampionAiContext context, float skill)
     {
         BalanceAi tuning = context.tuning ?? new BalanceAi();
+        BalanceAiRoleStyle roleStyle = FireChampionAiRoleTactics.Resolve(tuning, context.character);
         ProfileData profile = context.profile ?? new ProfileData();
         ShuttleState shuttle = context.shuttle;
         float opponentDepth = Mathf.Abs(opponent.x);
         if (opponentDepth >= tuning.tacticalDropOpponentBackX
             && shuttle.position.y <= tuning.tacticalDropMaxY
-            && UnityEngine.Random.value < Mathf.Lerp(tuning.tacticalDropChanceEasy, tuning.tacticalDropChanceHard, skill))
+            && UnityEngine.Random.value < FireChampionAiRoleTactics.AdjustProbability(
+                Mathf.Lerp(tuning.tacticalDropChanceEasy, tuning.tacticalDropChanceHard, skill),
+                roleStyle.dropChanceMultiplier))
         {
             input.dropIntent = true;
             input.vertical = 0;
@@ -181,7 +220,9 @@ public static class FireChampionAiController
         }
 
         if (opponentDepth <= tuning.tacticalLiftOpponentFrontX
-            && UnityEngine.Random.value < Mathf.Lerp(tuning.tacticalLiftChanceEasy, tuning.tacticalLiftChanceHard, skill))
+            && UnityEngine.Random.value < FireChampionAiRoleTactics.AdjustProbability(
+                Mathf.Lerp(tuning.tacticalLiftChanceEasy, tuning.tacticalLiftChanceHard, skill),
+                roleStyle.liftChanceMultiplier))
         {
             input.vertical = 1;
             return;
@@ -189,7 +230,9 @@ public static class FireChampionAiController
 
         bool canSmash = shuttle.position.y > Mathf.Lerp(tuning.smashableYEasy, tuning.smashableYHard, skill);
         float opponentOutOfPosition = Mathf.InverseLerp(tuning.opponentOutMin, tuning.opponentOutMax, Mathf.Abs(opponent.x));
-        float smashChance = Mathf.Lerp(tuning.smashChanceEasy, tuning.smashChanceHard, skill) + opponentOutOfPosition * tuning.opponentOutSmashBonus + tuning.pressureSmashChanceBonus * skill;
+        float smashChance = FireChampionAiRoleTactics.AdjustProbability(
+            Mathf.Lerp(tuning.smashChanceEasy, tuning.smashChanceHard, skill) + opponentOutOfPosition * tuning.opponentOutSmashBonus + tuning.pressureSmashChanceBonus * skill,
+            roleStyle.smashChanceMultiplier);
         if (canSmash && UnityEngine.Random.value < smashChance)
         {
             input.vertical = -1;
@@ -202,12 +245,17 @@ public static class FireChampionAiController
             return;
         }
 
-        if (profile.aiSmashRatio > tuning.antiSmashRatioThreshold && UnityEngine.Random.value < Mathf.Lerp(tuning.antiSmashLiftChanceEasy, tuning.antiSmashLiftChanceHard, skill))
+        if (profile.aiSmashRatio > tuning.antiSmashRatioThreshold
+            && UnityEngine.Random.value < FireChampionAiRoleTactics.AdjustProbability(
+                Mathf.Lerp(tuning.antiSmashLiftChanceEasy, tuning.antiSmashLiftChanceHard, skill),
+                roleStyle.liftChanceMultiplier))
         {
             input.vertical = 1;
             return;
         }
 
-        input.vertical = UnityEngine.Random.value < Mathf.Lerp(tuning.randomLiftChanceEasy, tuning.randomLiftChanceHard, skill) ? 1 : 0;
+        input.vertical = UnityEngine.Random.value < FireChampionAiRoleTactics.AdjustProbability(
+            Mathf.Lerp(tuning.randomLiftChanceEasy, tuning.randomLiftChanceHard, skill),
+            roleStyle.liftChanceMultiplier) ? 1 : 0;
     }
 }

@@ -27,18 +27,88 @@ public struct FireChampionHudRenderContext
     public Color rightAccent;
 }
 
+public struct FireChampionHudLayout
+{
+    public Rect scorePanel;
+    public Rect leftEnergyPanel;
+    public Rect rightEnergyPanel;
+    public Rect networkLabel;
+    public bool narrowHud;
+}
+
 public static class FireChampionHudRenderer
 {
+    private const float ScorePanelWidth = 560.0f;
+    private const float ScorePanelHeight = 78.0f;
+    private const float ScorePanelTop = 14.0f;
+    private const float EnergyPanelWidth = 208.0f;
+    private const float EnergyPanelHeight = 54.0f;
+    private const float EnergyPanelInset = 38.0f;
+    private const float WideEnergyTop = 32.0f;
+    private const float NarrowEnergyTop = 102.0f;
+    private const float NarrowHudWidth = 1120.0f;
+    private const float EnergyContentLeft = 10.0f;
+    private const float EnergyContentRight = 20.0f;
+    private const float EnergyTitleTop = 4.0f;
+    private const float EnergyTitleHeight = 22.0f;
+    private const float EnergySegmentTop = 32.0f;
+    private const float EnergySegmentHeight = 12.0f;
+    private const float EnergySegmentGap = 8.0f;
+
+    public static FireChampionHudLayout Layout(float screenWidth)
+    {
+        FireChampionHudLayout layout = new FireChampionHudLayout();
+        layout.narrowHud = screenWidth < NarrowHudWidth;
+        layout.scorePanel = new Rect(screenWidth * 0.5f - ScorePanelWidth * 0.5f, ScorePanelTop, ScorePanelWidth, ScorePanelHeight);
+        float energyY = layout.narrowHud ? NarrowEnergyTop : WideEnergyTop;
+        layout.leftEnergyPanel = new Rect(EnergyPanelInset, energyY, EnergyPanelWidth, EnergyPanelHeight);
+        layout.rightEnergyPanel = new Rect(screenWidth - EnergyPanelInset - EnergyPanelWidth, energyY, EnergyPanelWidth, EnergyPanelHeight);
+        layout.networkLabel = new Rect(screenWidth - 350.0f, 10.0f, 330.0f, 24.0f);
+        return layout;
+    }
+
+    public static Rect EnergyTitleRect(Rect panelRect)
+    {
+        return new Rect(
+            panelRect.x + EnergyContentLeft,
+            panelRect.y + EnergyTitleTop,
+            panelRect.width - EnergyContentLeft - EnergyContentRight,
+            EnergyTitleHeight);
+    }
+
+    public static Rect EnergySegmentBandRect(Rect panelRect)
+    {
+        return new Rect(
+            panelRect.x + EnergyContentLeft,
+            panelRect.y + EnergySegmentTop,
+            panelRect.width - EnergyContentLeft - EnergyContentRight,
+            EnergySegmentHeight);
+    }
+
+    public static Rect EnergySegmentRect(Rect panelRect, int index, int segmentCount)
+    {
+        int safeCount = Mathf.Max(1, segmentCount);
+        int safeIndex = Mathf.Clamp(index, 0, safeCount - 1);
+        Rect band = EnergySegmentBandRect(panelRect);
+        float width = (band.width - EnergySegmentGap * (safeCount - 1)) / safeCount;
+        return new Rect(
+            band.x + safeIndex * (width + EnergySegmentGap),
+            band.y,
+            width,
+            band.height);
+    }
+
     public static void DrawHud(FireChampionHudRenderContext context)
     {
         Color panel = context.highContrast ? new Color(0, 0, 0, 0.92f) : new Color(0.015f, 0.017f, 0.022f, 0.76f);
-        float boardX = Screen.width * 0.5f - 280;
+        FireChampionHudLayout layout = Layout(Screen.width);
+        float boardX = layout.scorePanel.x;
         Color courtAccent = SafeCourtAccent(context);
-        DrawRect(context, new Rect(boardX + 8, 20, 560, 78), new Color(0, 0, 0, 0.24f));
-        DrawPanel(context, boardX, 14, 560, 78, panel);
-        DrawRectOutline(context, new Rect(boardX, 14, 560, 78), 2, new Color(courtAccent.r, courtAccent.g, courtAccent.b, 0.46f));
-        DrawRect(context, new Rect(boardX, 14, 116, 4), context.leftAccent);
-        DrawRect(context, new Rect(boardX + 444, 14, 116, 4), context.rightAccent);
+        DrawRect(context, new Rect(boardX + 8, layout.scorePanel.y + 6, layout.scorePanel.width, layout.scorePanel.height), new Color(0, 0, 0, 0.24f));
+        DrawPanel(context, layout.scorePanel.x, layout.scorePanel.y, layout.scorePanel.width, layout.scorePanel.height, panel);
+        DrawRectOutline(context, layout.scorePanel, 2, new Color(courtAccent.r, courtAccent.g, courtAccent.b, 0.46f));
+        DrawRect(context, new Rect(layout.scorePanel.x, layout.scorePanel.y, 116, 4), context.leftAccent);
+        DrawRect(context, new Rect(layout.scorePanel.xMax - 116, layout.scorePanel.y, 116, 4), context.rightAccent);
 
         string setText = context.rules.bestOf > 1 ? " 局 " + context.leftGames + ":" + context.rightGames : "";
         GUI.Label(new Rect(boardX + 22, 29, 170, 23), "<b>" + SafeText(context.leftDisplayName, "P1") + "</b>  " + SafeRosterCode(context, context.leftPlayer));
@@ -46,30 +116,33 @@ public static class FireChampionHudRenderer
         GUI.Label(new Rect(boardX + 206, 23, 150, 35), "<size=29><b>" + context.leftScore + "  :  " + context.rightScore + "</b></size>");
         GUI.Label(new Rect(boardX + 185, 59, 330, 22), SafeText(context.modeName, "比赛") + SafeText(context.tournamentSuffix, "") + " · " + SafeCourtName(context) + setText + " · ESC 暂停");
 
-        bool narrowHud = Screen.width < 1120.0f;
-        float energyY = narrowHud ? 102.0f : 32.0f;
-        DrawEnergyBar(context, 38, energyY, context.leftPlayer, context.leftAccent);
-        DrawEnergyBar(context, Screen.width - 246, energyY, context.rightPlayer, context.rightAccent);
+        DrawEnergyBar(context, layout.leftEnergyPanel, context.leftPlayer, context.leftAccent);
+        DrawEnergyBar(context, layout.rightEnergyPanel, context.rightPlayer, context.rightAccent);
 
-        if (!narrowHud && (context.mode == GameMode.NetworkHost || context.mode == GameMode.NetworkClient))
+        if (!layout.narrowHud && (context.mode == GameMode.NetworkHost || context.mode == GameMode.NetworkClient))
         {
-            GUI.Label(new Rect(Screen.width - 350, 10, 330, 24), "网络: " + SafeText(context.networkStatus, "未连接"));
+            GUI.Label(layout.networkLabel, "网络: " + SafeText(context.networkStatus, "未连接"));
         }
     }
 
     public static void DrawEnergyBar(FireChampionHudRenderContext context, float x, float y, PlayerActor player, Color accent)
     {
+        DrawEnergyBar(context, new Rect(x, y, EnergyPanelWidth, EnergyPanelHeight), player, accent);
+    }
+
+    private static void DrawEnergyBar(FireChampionHudRenderContext context, Rect panelRect, PlayerActor player, Color accent)
+    {
         Color panel = context.highContrast ? new Color(0, 0, 0, 0.88f) : new Color(0.015f, 0.017f, 0.022f, 0.66f);
-        DrawRect(context, new Rect(x + 4, y + 5, 208, 46), new Color(0, 0, 0, 0.22f));
-        DrawPanel(context, x, y, 208, 46, panel);
-        GUI.Label(new Rect(x + 10, y + 3, 190, 18), SafeRosterCode(context, player) + " 能量");
+        float x = panelRect.x;
+        float y = panelRect.y;
+        DrawRect(context, new Rect(x + 4, y + 5, panelRect.width, panelRect.height), new Color(0, 0, 0, 0.22f));
+        DrawPanel(context, x, y, panelRect.width, panelRect.height, panel);
+        GUI.Label(EnergyTitleRect(panelRect), "<size=14><b>" + SafeRosterCode(context, player) + "</b> 能量</size>");
 
         int segmentCount = Mathf.Max(1, Mathf.RoundToInt(context.gameplay.energy.maxEnergy));
-        float segmentGap = 8.0f;
-        float segmentWidth = (178.0f - segmentGap * (segmentCount - 1)) / segmentCount;
         for (int i = 0; i < segmentCount; i++)
         {
-            Rect segment = new Rect(x + 10 + i * (segmentWidth + segmentGap), y + 24, segmentWidth, 12);
+            Rect segment = EnergySegmentRect(panelRect, i, segmentCount);
             DrawCapsule(context, new Vector2(segment.x + 6, segment.center.y), new Vector2(segment.xMax - 6, segment.center.y), 12, new Color(1, 1, 1, 0.18f));
             float fill = Mathf.Clamp01(player.energy - i);
             if (fill > 0)
@@ -81,14 +154,20 @@ public static class FireChampionHudRenderer
 
         if (player.energy >= context.gameplay.energy.skillCost)
         {
-            DrawRectOutline(context, new Rect(x + 8, y + 22, 58, 16), 1.5f, new Color(accent.r, accent.g, accent.b, 0.55f));
+            Rect firstSegment = EnergySegmentRect(panelRect, 0, segmentCount);
+            DrawRectOutline(
+                context,
+                new Rect(firstSegment.x - 2, firstSegment.y - 2, firstSegment.width + 4, firstSegment.height + 4),
+                1.5f,
+                new Color(accent.r, accent.g, accent.b, 0.55f));
         }
 
         if (player.energy >= context.gameplay.energy.ultimateCost)
         {
             float pulse = 0.55f + Mathf.Sin(context.courtPhase * 8.0f) * 0.25f;
-            DrawRectOutline(context, new Rect(x + 7, y + 21, 190, 18), 2, new Color(accent.r, accent.g, accent.b, pulse));
-            DrawEllipse(context, new Vector2(x + 198, y + 30), 12, 12, new Color(accent.r, accent.g, accent.b, 0.34f));
+            Rect band = EnergySegmentBandRect(panelRect);
+            DrawRectOutline(context, new Rect(band.x - 3, band.y - 3, band.width + 6, band.height + 6), 2, new Color(accent.r, accent.g, accent.b, pulse));
+            DrawEllipse(context, new Vector2(panelRect.xMax - 13, band.center.y), 12, 12, new Color(accent.r, accent.g, accent.b, 0.34f));
         }
     }
 

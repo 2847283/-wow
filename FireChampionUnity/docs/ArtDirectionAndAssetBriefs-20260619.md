@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The original target asks for a Unity 2D badminton game that should not remain a line-only prototype. The current game has procedural athletes, themed court logic, UI icons and badges, first-pass full-scene court backgrounds, first-pass VFX sprites, and first-pass authored audio cues, but it still lacks authored character spritesheets and final polish-grade art/audio.
+The original target asks for a Unity 2D badminton game that should not remain a line-only prototype. The current game has procedural athletes, themed court logic, UI icons and badges, first-pass full-scene court backgrounds, first-pass character cutout PNGs, first-pass VFX sprites, and first-pass authored audio cues, but it still lacks full authored character animation spritesheets and final polish-grade art/audio.
 
 This document defines the next art direction and asset briefs. It is intentionally prompt-ready but not generation-approved yet. Per the 2D asset workflow, image generation should start only after the user approves the relevant Asset Brief.
 
@@ -30,7 +30,7 @@ This document defines the next art direction and asset briefs. It is intentional
 
 1. Transparent VFX sprites: highest immediate value for feel, lowest gameplay risk. Initial project-owned PNG pass integrated on 2026-06-27.
 2. Full court background plates: high visual impact, no gameplay stat risk. Initial project-owned PNG pass integrated on 2026-06-27.
-3. Character cutout sprites or body-part atlas: high value, higher integration risk.
+3. Character cutout sprites or body-part atlas: high value, higher integration risk. Initial project-owned reference cutout PNG pass integrated on 2026-06-28.
 4. Authored audio: high feel value. Initial project-owned WAV pass integrated on 2026-06-27; later polish can replace these cues.
 
 ## Asset Brief A - VFX Sprite Pack
@@ -139,6 +139,10 @@ Asset Brief D now also has a first in-project generated WAV pass. Seven short cu
 
 Asset Brief B now has a first in-project deterministic court-background pass. Three 1280x720 PNGs were created under `Assets/Resources/FireChampion/Courts` and loaded through `FireChampionCourtAssets`. The match renderer draws them as full-scene match backgrounds, then layers gameplay-critical court lines, players, net, shuttle, VFX, and HUD above them. Missing court backgrounds fall back to the existing procedural/backdrop-badge presentation.
 
+## 2026-06-28 Implementation Note
+
+Asset Brief C now has a first in-project deterministic character cutout pass. Four transparent 512x512 PNGs were created under `Assets/Resources/FireChampion/Characters` and loaded through `FireChampionCharacterAssets`. The match renderer draws the selected role cutout as a visual body layer while keeping the existing procedural racket, limb, swing, skill, and fallback body drawing above it, so missing/replaced cutouts do not change collision, scoring, movement, AI, timing, or character stats.
+
 ## Source-Only Verification Status
 
-This document started as source-only planning work. As of 2026-06-27, Asset Brief A has a first implemented PNG pass, Asset Brief B has a first implemented court-background pass, and Asset Brief D has a first generated WAV pass. The remaining character brief is still source-only until its assets are generated/imported and referenced by code. Unity validation/build is still required after any future asset import or code integration.
+This document started as source-only planning work. As of 2026-06-28, Asset Brief A has a first implemented PNG pass, Asset Brief B has a first implemented court-background pass, Asset Brief C has a first implemented character cutout pass, and Asset Brief D has a first generated WAV pass. Full character animation spritesheets, final font/UI skin, and polish-grade audio remain future work. Unity validation/build is still required after any future asset import or code integration.

@@ -167,8 +167,8 @@ public static class FireChampionAiSimulation
     {
         ShuttleState shuttle = new ShuttleState
         {
-            position = new Vector2(-4.4f, 1.2f),
-            velocity = new Vector2(-1.1f, 0.0f),
+            position = new Vector2(AiStartX - 2.0f, 1.2f),
+            velocity = new Vector2(1.1f, 0.0f),
             spin = 0.0f
         };
         FireChampionAiDecision decision = RunScenario(report, balance, tuning, rules, character, roleIndex, court, shuttle, new ProfileData(), 1.0f, balance.gameplay.energy.skillCost, 0.0f);

@@ -8,6 +8,25 @@ public enum NetworkPacketKind
     Pong
 }
 
+public sealed class NetworkDiagnosticsSnapshot
+{
+    public DateTime startedUtc;
+    public DateTime connectedUtc;
+    public DateTime lastSentUtc;
+    public DateTime lastReceivedUtc;
+    public int sentInputs;
+    public int sentSnapshots;
+    public int sentPings;
+    public int sentPongs;
+    public int receivedInputs;
+    public int receivedSnapshots;
+    public int receivedPings;
+    public int receivedPongs;
+    public double lastRoundTripMs;
+    public double bestRoundTripMs;
+    public double worstRoundTripMs;
+}
+
 public sealed class NetworkDiagnostics
 {
     private readonly object sync = new object();
@@ -88,6 +107,31 @@ public sealed class NetworkDiagnostics
             lastRoundTripMs = Math.Max(0.0, milliseconds);
             if (bestRoundTripMs < 0.0 || lastRoundTripMs < bestRoundTripMs) bestRoundTripMs = lastRoundTripMs;
             if (worstRoundTripMs < 0.0 || lastRoundTripMs > worstRoundTripMs) worstRoundTripMs = lastRoundTripMs;
+        }
+    }
+
+    public NetworkDiagnosticsSnapshot Capture()
+    {
+        lock (sync)
+        {
+            return new NetworkDiagnosticsSnapshot
+            {
+                startedUtc = startedUtc,
+                connectedUtc = connectedUtc,
+                lastSentUtc = lastSentUtc,
+                lastReceivedUtc = lastReceivedUtc,
+                sentInputs = sentInputs,
+                sentSnapshots = sentSnapshots,
+                sentPings = sentPings,
+                sentPongs = sentPongs,
+                receivedInputs = receivedInputs,
+                receivedSnapshots = receivedSnapshots,
+                receivedPings = receivedPings,
+                receivedPongs = receivedPongs,
+                lastRoundTripMs = lastRoundTripMs,
+                bestRoundTripMs = bestRoundTripMs,
+                worstRoundTripMs = worstRoundTripMs
+            };
         }
     }
 

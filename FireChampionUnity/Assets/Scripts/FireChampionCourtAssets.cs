@@ -32,9 +32,40 @@ public sealed class FireChampionCourtAssets
 
     public Texture2D Background(int index)
     {
-        if (backgrounds == null || index < 0 || index >= backgrounds.Length)
+        if (backgrounds == null || backgrounds.Length == 0)
         {
             return null;
+        }
+
+        int selectedIndex = Mathf.Clamp(index, 0, backgrounds.Length - 1);
+        Texture2D selected = LoadAt(selectedIndex);
+        if (selected != null)
+        {
+            return selected;
+        }
+
+        for (int i = 0; i < backgrounds.Length; i++)
+        {
+            Texture2D fallback = LoadAt(i);
+            if (fallback != null)
+            {
+                return fallback;
+            }
+        }
+
+        return null;
+    }
+
+    private Texture2D LoadAt(int index)
+    {
+        if (index < 0 || index >= backgrounds.Length)
+        {
+            return null;
+        }
+
+        if (backgrounds[index] == null && index < RequiredResourcePaths.Length)
+        {
+            backgrounds[index] = Resources.Load<Texture2D>(RequiredResourcePaths[index]);
         }
 
         return backgrounds[index];

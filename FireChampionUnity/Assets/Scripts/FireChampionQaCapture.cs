@@ -21,6 +21,15 @@ public static class FireChampionQaCapture
     public const string CaptureArgumentName = "-firechampion-qa-capture";
     public const string DelayArgumentName = "-firechampion-qa-capture-delay";
     public const string QuitAfterCaptureArgumentName = "-firechampion-qa-exit-after-capture";
+    private static int lastCompletedGuiRepaintFrame = -1;
+
+    public static void NotifyGuiRepaintComplete()
+    {
+        if (Event.current != null && Event.current.type == EventType.Repaint)
+        {
+            lastCompletedGuiRepaintFrame = Time.frameCount;
+        }
+    }
 
     public static FireChampionQaCaptureConfig FromCommandLine()
     {
@@ -92,24 +101,47 @@ public static class FireChampionQaCapture
         }
 
         yield return new WaitForSecondsRealtime(Mathf.Max(0.0f, config.delaySeconds));
+        int requestedAfterFrame = Time.frameCount;
+        float repaintTimeout = Time.realtimeSinceStartup + 2.0f;
+        while (lastCompletedGuiRepaintFrame <= requestedAfterFrame && Time.realtimeSinceStartup < repaintTimeout)
+        {
+            yield return null;
+        }
+
+        if (lastCompletedGuiRepaintFrame <= requestedAfterFrame)
+        {
+            Debug.LogWarning("Fire Champion QA screenshot did not observe a fresh IMGUI repaint before timeout.");
+        }
+
         yield return new WaitForEndOfFrame();
 
-        ScreenCapture.CaptureScreenshot(outputPath);
-        Debug.Log("Fire Champion QA screenshot requested: " + outputPath);
+        Texture2D screenshot = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+        try
+        {
+            screenshot.ReadPixels(new Rect(0.0f, 0.0f, Screen.width, Screen.height), 0, 0, false);
+            screenshot.Apply(false, false);
+            File.WriteAllBytes(outputPath, screenshot.EncodeToPNG());
+            Debug.Log(
+                "Fire Champion QA screenshot written: " + outputPath +
+                " (requestedAfterFrame=" + requestedAfterFrame +
+                ", completedGuiRepaintFrame=" + lastCompletedGuiRepaintFrame +
+                ", capturedFrame=" + Time.frameCount + ")");
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError("Fire Champion QA screenshot failed: " + exception.Message);
+        }
+        finally
+        {
+            UnityEngine.Object.Destroy(screenshot);
+        }
 
         if (!config.quitAfterCapture)
         {
             yield break;
         }
 
-        float timeout = 3.0f;
-        while (timeout > 0.0f && !File.Exists(outputPath))
-        {
-            timeout -= 0.1f;
-            yield return new WaitForSecondsRealtime(0.1f);
-        }
-
-        yield return new WaitForSecondsRealtime(0.35f);
+        yield return null;
         Application.Quit();
     }
 

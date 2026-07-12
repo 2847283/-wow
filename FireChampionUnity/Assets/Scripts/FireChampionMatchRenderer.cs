@@ -6,6 +6,7 @@ public struct FireChampionWorldRenderContext
     public Texture2D discTexture;
     public Texture2D courtSceneTexture;
     public Texture2D courtBackdropTexture;
+    public FireChampionCharacterAssets characterAssets;
     public BalanceGameplay gameplay;
     public CharacterConfig[] roster;
     public CourtConfig[] courts;
@@ -179,65 +180,94 @@ public static class FireChampionMatchRenderer
         Vector2 shoeB = WorldToScreen(context, new Vector2(player.x + 0.43f, player.y + 0.05f));
         float bodyWidth = visuals.bodyWidth * bodyScale;
         float limbWidth = visuals.limbWidth * limbScale;
+        FireChampionCharacterMotionPose motion = FireChampionCharacterMotion.Evaluate(
+            player,
+            context.courtPhase,
+            context.groundY,
+            visuals,
+            context.gameplay.swing);
+        Vector2 groundFoot = WorldToScreen(context, new Vector2(player.x, context.groundY));
 
-        DrawEllipse(context, foot + new Vector2(0, 9), visuals.playerShadowWidth * bodyScale, visuals.playerShadowHeight, new Color(0f, 0f, 0f, 0.34f));
+        DrawEllipse(
+            context,
+            groundFoot + new Vector2(0, 9),
+            visuals.playerShadowWidth * bodyScale * motion.shadowScale,
+            visuals.playerShadowHeight * motion.shadowScale,
+            new Color(0f, 0f, 0f, motion.shadowAlpha));
         if (player.skillTimer > 0 || player.ultimateTimer > 0)
         {
             float pulse = visuals.skillAuraAlpha + Mathf.Sin(context.courtPhase * 12.0f) * 0.08f;
-            DrawEllipse(context, foot + new Vector2(0, 8), visuals.skillAuraWidth * bodyScale, visuals.skillAuraHeight, new Color(accent.r, accent.g, accent.b, pulse));
+            DrawEllipse(context, groundFoot + new Vector2(0, 8), visuals.skillAuraWidth * bodyScale, visuals.skillAuraHeight, new Color(accent.r, accent.g, accent.b, pulse));
+        }
+
+        Matrix4x4 previousPoseMatrix = GUI.matrix;
+        GUI.matrix = FireChampionCharacterMotion.BuildGuiMatrix(previousPoseMatrix, foot, motion);
+        if (player.skillTimer > 0 || player.ultimateTimer > 0)
+        {
             DrawCircle(context, WorldToScreen(context, new Vector2(player.x, player.y + 0.95f)), 40 * bodyScale, 3, new Color(accent.r, accent.g, accent.b, 0.52f));
         }
 
-        DrawCapsule(context, hip, kneeA, limbWidth + 5, outline);
-        DrawCapsule(context, kneeA, shoeA, limbWidth + 3, outline);
-        DrawCapsule(context, hip, kneeB, limbWidth + 5, outline);
-        DrawCapsule(context, kneeB, shoeB, limbWidth + 3, outline);
-        DrawCapsule(context, hip, kneeA, limbWidth, shorts);
-        DrawCapsule(context, kneeA, shoeA, limbWidth - 1, skin);
-        DrawCapsule(context, hip, kneeB, limbWidth, shorts);
-        DrawCapsule(context, kneeB, shoeB, limbWidth - 1, skin);
-        DrawEllipse(context, shoeA + new Vector2(-facing * 4, 2), 17, 7, outline);
-        DrawEllipse(context, shoeA + new Vector2(-facing * 4, 0), 13, 5, Color.white);
-        DrawEllipse(context, shoeB + new Vector2(facing * 4, 2), 17, 7, outline);
-        DrawEllipse(context, shoeB + new Vector2(facing * 4, 0), 13, 5, Color.white);
+        Texture2D cutout = context.characterAssets == null ? null : context.characterAssets.Cutout(player.characterIndex);
+        DrawCharacterCutout(context, cutout, foot, facing, bodyScale);
 
-        DrawCapsule(context, shoulderBack, backHand, limbWidth + 4, outline);
-        DrawCapsule(context, shoulderBack, backHand, limbWidth - 1, skin);
-        DrawCapsule(context, hip, chest, bodyWidth + 7, outline);
-        DrawCapsule(context, hip, chest, bodyWidth, jersey);
-        DrawCapsule(context, waist, chest + new Vector2(facing * 5, -5), 7, new Color(1f, 1f, 1f, 0.52f));
-        DrawCapsule(context, hip + new Vector2(-facing * 8, -1), waist + new Vector2(-facing * 5, -2), 10, shorts);
-        DrawCapsule(context, shoulderFront, hand, limbWidth + 5, outline);
-        DrawCapsule(context, shoulderFront, hand, limbWidth, skin);
-
-        if (code == "HEAVY")
+        // The authored cutout is the primary character art. Procedural anatomy remains a
+        // fallback for missing resources instead of drawing a second body over the sprite.
+        if (cutout == null)
         {
-            DrawDisc(context, shoulderFront, 10, new Color(1f, 0.75f, 0.48f, 1f));
-            DrawDisc(context, shoulderBack, 9, new Color(1f, 0.75f, 0.48f, 0.9f));
+            DrawCapsule(context, hip, kneeA, limbWidth + 5, outline);
+            DrawCapsule(context, kneeA, shoeA, limbWidth + 3, outline);
+            DrawCapsule(context, hip, kneeB, limbWidth + 5, outline);
+            DrawCapsule(context, kneeB, shoeB, limbWidth + 3, outline);
+            DrawCapsule(context, hip, kneeA, limbWidth, shorts);
+            DrawCapsule(context, kneeA, shoeA, limbWidth - 1, skin);
+            DrawCapsule(context, hip, kneeB, limbWidth, shorts);
+            DrawCapsule(context, kneeB, shoeB, limbWidth - 1, skin);
+            DrawEllipse(context, shoeA + new Vector2(-facing * 4, 2), 17, 7, outline);
+            DrawEllipse(context, shoeA + new Vector2(-facing * 4, 0), 13, 5, Color.white);
+            DrawEllipse(context, shoeB + new Vector2(facing * 4, 2), 17, 7, outline);
+            DrawEllipse(context, shoeB + new Vector2(facing * 4, 0), 13, 5, Color.white);
+
+            DrawCapsule(context, shoulderBack, backHand, limbWidth + 4, outline);
+            DrawCapsule(context, shoulderBack, backHand, limbWidth - 1, skin);
+            DrawCapsule(context, hip, chest, bodyWidth + 7, outline);
+            DrawCapsule(context, hip, chest, bodyWidth, jersey);
+            DrawCapsule(context, waist, chest + new Vector2(facing * 5, -5), 7, new Color(1f, 1f, 1f, 0.52f));
+            DrawCapsule(context, hip + new Vector2(-facing * 8, -1), waist + new Vector2(-facing * 5, -2), 10, shorts);
+            DrawCapsule(context, shoulderFront, hand, limbWidth + 5, outline);
+            DrawCapsule(context, shoulderFront, hand, limbWidth, skin);
+
+            if (code == "HEAVY")
+            {
+                DrawDisc(context, shoulderFront, 10, new Color(1f, 0.75f, 0.48f, 1f));
+                DrawDisc(context, shoulderBack, 9, new Color(1f, 0.75f, 0.48f, 0.9f));
+            }
+
+            DrawDisc(context, neck, 9, outline);
+            DrawDisc(context, neck, 6, skin);
+            float headRadius = visuals.headRadius * headScale;
+            DrawDisc(context, head, headRadius + 5, outline);
+            DrawDisc(context, head, headRadius, skin);
+            DrawEllipse(context, head + new Vector2(-facing * 3, -13 * headScale), 18 * headScale, 9 * headScale, new Color(0.045f, 0.032f, 0.026f, 1f));
+            DrawCapsule(context, head + new Vector2(-14, -7), head + new Vector2(14, -6), 5, jerseyDark);
+            DrawDisc(context, head + new Vector2(facing * 7, -1), 2.5f, outline);
+            DrawCapsule(context, head + new Vector2(facing * 2, 8), head + new Vector2(facing * 9, 7), 2, new Color(0.45f, 0.18f, 0.14f, 0.8f));
+
+            DrawCapsule(context, hand, racket, 5, outline);
+            DrawCapsule(context, hand, racket, 3, new Color(0.92f, 0.78f, 0.52f, 1f));
+            DrawEllipse(context, racket, visuals.racketOuterRadiusX, visuals.racketOuterRadiusY, new Color(0.02f, 0.025f, 0.03f, 0.95f));
+            DrawEllipse(context, racket, visuals.racketInnerRadiusX, visuals.racketInnerRadiusY, new Color(accent.r, accent.g, accent.b, player.swingTimer > 0 ? 0.72f : 0.36f));
+            DrawLine(context, racket + new Vector2(-10, 0), racket + new Vector2(10, 0), 1, new Color(1f, 1f, 1f, 0.56f));
+            DrawLine(context, racket + new Vector2(0, -14), racket + new Vector2(0, 14), 1, new Color(1f, 1f, 1f, 0.48f));
         }
-
-        DrawDisc(context, neck, 9, outline);
-        DrawDisc(context, neck, 6, skin);
-        float headRadius = visuals.headRadius * headScale;
-        DrawDisc(context, head, headRadius + 5, outline);
-        DrawDisc(context, head, headRadius, skin);
-        DrawEllipse(context, head + new Vector2(-facing * 3, -13 * headScale), 18 * headScale, 9 * headScale, new Color(0.045f, 0.032f, 0.026f, 1f));
-        DrawCapsule(context, head + new Vector2(-14, -7), head + new Vector2(14, -6), 5, jerseyDark);
-        DrawDisc(context, head + new Vector2(facing * 7, -1), 2.5f, outline);
-        DrawCapsule(context, head + new Vector2(facing * 2, 8), head + new Vector2(facing * 9, 7), 2, new Color(0.45f, 0.18f, 0.14f, 0.8f));
-
-        DrawCapsule(context, hand, racket, 5, outline);
-        DrawCapsule(context, hand, racket, 3, new Color(0.92f, 0.78f, 0.52f, 1f));
-        DrawEllipse(context, racket, visuals.racketOuterRadiusX, visuals.racketOuterRadiusY, new Color(0.02f, 0.025f, 0.03f, 0.95f));
-        DrawEllipse(context, racket, visuals.racketInnerRadiusX, visuals.racketInnerRadiusY, new Color(accent.r, accent.g, accent.b, player.swingTimer > 0 ? 0.72f : 0.36f));
-        DrawLine(context, racket + new Vector2(-10, 0), racket + new Vector2(10, 0), 1, new Color(1f, 1f, 1f, 0.56f));
-        DrawLine(context, racket + new Vector2(0, -14), racket + new Vector2(0, 14), 1, new Color(1f, 1f, 1f, 0.48f));
 
         if (player.swingTimer > 0)
         {
             float arc = visuals.swingArcBaseRadius + player.swingTimer * visuals.swingArcTimerScale;
             DrawCircle(context, racket + new Vector2(facing * 3, 0), arc, 4, new Color(accent.r, accent.g, accent.b, 0.34f));
-            DrawLine(context, hand, racket + new Vector2(facing * 22, -12), 4, new Color(accent.r, accent.g, accent.b, 0.40f));
+            if (cutout == null)
+            {
+                DrawLine(context, hand, racket + new Vector2(facing * 22, -12), 4, new Color(accent.r, accent.g, accent.b, 0.40f));
+            }
         }
 
         if (code == "DASH" && player.skillTimer > 0)
@@ -253,6 +283,8 @@ public static class FireChampionMatchRenderer
             DrawCircle(context, orbit, 30, 3, new Color(accent.r, accent.g, accent.b, 0.58f));
             DrawDisc(context, orbit + new Vector2(Mathf.Cos(context.courtPhase * 6f) * 28, Mathf.Sin(context.courtPhase * 6f) * 18), 5, new Color(accent.r, accent.g, accent.b, 0.82f));
         }
+
+        GUI.matrix = previousPoseMatrix;
     }
 
     public static void DrawShuttle(FireChampionWorldRenderContext context)
@@ -385,10 +417,35 @@ public static class FireChampionMatchRenderer
         }
 
         Color previous = GUI.color;
-        GUI.color = new Color(1f, 1f, 1f, 0.82f);
+        GUI.color = Color.white;
         GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), texture, ScaleMode.ScaleAndCrop, true);
         GUI.color = previous;
         DrawRect(context, new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.16f));
+    }
+
+    private static void DrawCharacterCutout(FireChampionWorldRenderContext context, Texture2D texture, Vector2 foot, float facing, float bodyScale)
+    {
+        if (texture == null || texture.width <= 0 || texture.height <= 0)
+        {
+            return;
+        }
+
+        float roleSize = Mathf.Lerp(0.96f, 1.08f, Mathf.InverseLerp(0.72f, 1.35f, bodyScale));
+        float height = Mathf.Clamp(context.scale * 2.9f * roleSize, 150f, 245f);
+        float width = height;
+        Rect rect = new Rect(foot.x - width * 0.5f, foot.y - height * 0.85f + 4f, width, height);
+
+        Color previousColor = GUI.color;
+        Matrix4x4 previousMatrix = GUI.matrix;
+        GUI.color = Color.white;
+        if (facing < 0)
+        {
+            GUIUtility.ScaleAroundPivot(new Vector2(-1f, 1f), new Vector2(rect.x + rect.width * 0.5f, rect.y + rect.height * 0.5f));
+        }
+
+        GUI.DrawTexture(rect, texture, ScaleMode.ScaleToFit, true);
+        GUI.matrix = previousMatrix;
+        GUI.color = previousColor;
     }
 
     public static Vector2 WorldToScreen(FireChampionWorldRenderContext context, Vector2 world)
