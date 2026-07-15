@@ -13,12 +13,15 @@ class Square:
 
     def _collides(self, x: float, y: float, maze) -> bool:
         """检查方块（以 x,y 为中心）在四个角是否压到墙。"""
-        for dx in (-self.half, self.half):
-            for dy in (-self.half, self.half):
-                cx, cy = maze.pixel_to_cell(int(x + dx), int(y + dy))
-                if maze.is_wall(cx, cy):
-                    return True
-        return False
+        half = self.half
+        left, top = maze.pixel_to_cell(int(x - half), int(y - half))
+        right, bottom = maze.pixel_to_cell(int(x + half), int(y + half))
+        return (
+            maze.is_wall(left, top)
+            or maze.is_wall(right, top)
+            or maze.is_wall(left, bottom)
+            or maze.is_wall(right, bottom)
+        )
 
     def move(self, dx: float, dy: float, maze) -> None:
         # 轴分离：先尝试 x

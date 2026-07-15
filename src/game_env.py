@@ -7,7 +7,8 @@
 import math
 from dataclasses import dataclass
 from config.game_config import (
-    CELL, SQUARE_SPEED, CHASE_RADIUS, MAX_FRAMES_PER_EPISODE,
+    CELL, CHASER_SPEED, RUNNER_SPEED, CHASE_RADIUS,
+    MAX_FRAMES_PER_EPISODE,
 )
 from src.square import Square
 from src.maze import Maze
@@ -15,12 +16,19 @@ from src.maze import Maze
 # (dx, dy) 像素位移
 ACTIONS = {
     0: (0.0, 0.0),
-    1: (0.0, -SQUARE_SPEED),
-    2: (0.0, SQUARE_SPEED),
-    3: (-SQUARE_SPEED, 0.0),
-    4: (SQUARE_SPEED, 0.0),
+    1: (0.0, -1.0),
+    2: (0.0, 1.0),
+    3: (-1.0, 0.0),
+    4: (1.0, 0.0),
 }
 NUM_ACTIONS = len(ACTIONS)
+
+
+def action_delta(action: int, role: str) -> tuple[float, float]:
+    """Convert an action id to a role-specific pixel displacement."""
+    dx, dy = ACTIONS[action]
+    speed = CHASER_SPEED if role == "chaser" else RUNNER_SPEED
+    return dx * speed, dy * speed
 
 CHASER_COLOR = (220, 60, 60)    # 红 = 追
 RUNNER_COLOR = (60, 140, 240)   # 蓝 = 逃
@@ -75,8 +83,8 @@ class GameEnv:
         if self.done:
             return StepResult(True, self.winner, self.frame)
 
-        cdx, cdy = ACTIONS[chaser_action]
-        rdx, rdy = ACTIONS[runner_action]
+        cdx, cdy = action_delta(chaser_action, "chaser")
+        rdx, rdy = action_delta(runner_action, "runner")
         self.chaser.move(cdx, cdy, self.maze)
         self.runner.move(rdx, rdy, self.maze)
         self.frame += 1

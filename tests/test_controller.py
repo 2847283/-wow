@@ -48,8 +48,8 @@ def test_act_consistent_on_repeated_calls():
     assert all(r == results[0] for r in results)
 
 
-def test_controller_from_genome_bridges_net():
-    """controller_from_genome 应调用 neat.nn.FeedForwardNetwork.create 并包装。"""
+def test_controller_from_genome_bridges_net(monkeypatch):
+    """controller_from_genome 应调用确定性低分配网络并包装。"""
     import src.controller as ctrl_mod
 
     created = {}
@@ -62,12 +62,9 @@ def test_controller_from_genome_bridges_net():
             created["config"] = config
             return fake_net
 
-    class FakeNeatMod:
-        nn = type("nn", (), {"FeedForwardNetwork": FakeFeedForwardNet})
-
-    # 替换 import neat 得到的模块
-    import sys
-    sys.modules["neat"] = FakeNeatMod()
+    monkeypatch.setattr(
+        ctrl_mod, "AllocationLightFeedForwardNetwork", FakeFeedForwardNet,
+    )
 
     genome = object()
     config = object()

@@ -2,7 +2,10 @@ import random
 from src.maze import generate_corridor_maze
 from src.game_env import GameEnv, NUM_ACTIONS, ACTIONS, cell_center
 from src.sensors import input_size
-from config.game_config import CELL, SQUARE_SPEED, CHASE_RADIUS, MAX_FRAMES_PER_EPISODE
+from config.game_config import (
+    CELL, CHASER_SPEED, RUNNER_SPEED, CHASE_RADIUS,
+    MAX_FRAMES_PER_EPISODE,
+)
 
 maze = generate_corridor_maze(random.Random(1))
 
@@ -48,10 +51,13 @@ def test_chaser_wins_on_capture():
 def test_step_moves_square_when_unobstructed():
     env = GameEnv(maze)
     before_x = env.chaser.x
-    # chaser 起点 cell(1,1) 中心(30,30)，向右(动作4)应能走 SPEED
+    runner_before_y = env.runner.y
+    # 追方有速度优势；双方一步位移分别使用各自速度。
     res = env.step(4, 0)
-    assert env.chaser.x == before_x + SQUARE_SPEED
+    assert env.chaser.x == before_x + CHASER_SPEED
     assert res.frame == 1
+    env.step(0, 1)
+    assert env.runner.y == runner_before_y - RUNNER_SPEED
 
 def test_step_after_done_is_safe():
     env = GameEnv(maze)

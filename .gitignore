@@ -1,6 +1,12 @@
 checkpoints/
 venv/
+venv314/
+venv312/
 __pycache__/
+.pytest_cache/
+.tmp/
+.test-tmp*/
+pytest-cache-files-*/
 
 # 误生成/误拷的本地垃圾，勿提交
 nul

@@ -7,6 +7,7 @@
     - renderer draw 幂等、无头环境不崩
 """
 import os
+import pickle
 
 # 无头环境先于 pygame 导入设置
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -57,11 +58,36 @@ def test_play_raises_when_checkpoint_missing(tmp_path, monkeypatch):
     with pytest.raises(FileNotFoundError, match="请先运行"):
         pl._load_checkpoints()
 
+    values = {
+        "mazes.pkl": {"mazes": ["maze"]},
+        "chaser_final.pkl": "chaser-final",
+        "runner_final.pkl": "runner-final",
+        "chaser_best.pkl": "chaser-best",
+        "runner_best.pkl": "runner-best",
+    }
+    for name, value in values.items():
+        with open(tmp_path / name, "wb") as handle:
+            pickle.dump(value, handle)
+    assert pl._load_checkpoints() == (
+        "maze", "chaser-final", "runner-final",
+    )
+    assert pl._load_checkpoints(use_best=True) == (
+        "maze", "chaser-best", "runner-best",
+    )
+
 
 def test_play_rejects_invalid_role():
     import src.play_loop as pl
     with pytest.raises(ValueError):
         pl.play(human_role="wizard")
+
+    class _ReleasedKeys:
+        def __getitem__(self, _key):
+            return False
+
+    # A KEYDOWN tap must not disappear merely because the key is already up
+    # when pygame.key.get_pressed() is sampled on the next frame.
+    assert pl._human_action(_ReleasedKeys(), [pl.pygame.K_d]) == 4
 
 
 def test_renderer_draw_is_idempotent_headless():

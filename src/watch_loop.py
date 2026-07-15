@@ -1,6 +1,6 @@
 """观看 AI 自我对弈模式。
 
-加载训练产物（chaser_final / runner_final）+ mazes.pkl，
+加载训练产物（优先 chaser_best / runner_best）+ mazes.pkl，
 让两个 champion AI 在每个迷宫上各打一局，pygame 实时渲染。
 
 操作：
@@ -13,10 +13,8 @@ import os
 import pickle
 import time
 
-import neat
 import pygame
 
-from config.game_config import NEAT_CONFIG_PATH
 from src.game_env import GameEnv
 from src.controller import controller_from_genome
 from src.renderer import Renderer
@@ -28,7 +26,7 @@ END_PAUSE = 1.5
 
 def _make_controllers(cfg):
     """加载双 champion，返回 (chaser_ctrl, runner_ctrl)。"""
-    _, chaser_genome, runner_genome = _load_checkpoints()
+    _, chaser_genome, runner_genome = _load_checkpoints(use_best=True)
     chaser_ctrl = controller_from_genome(chaser_genome, cfg)
     runner_ctrl = controller_from_genome(runner_genome, cfg)
     return chaser_ctrl, runner_ctrl

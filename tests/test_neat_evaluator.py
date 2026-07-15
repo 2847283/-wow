@@ -4,6 +4,10 @@ import os
 
 import neat
 
+from config.game_config import (
+    CHASER_CAPTURE_REWARD,
+    MAX_FRAMES_PER_EPISODE,
+)
 from src.maze import make_maze_set
 from src.neat_evaluator import SelfPlayEvaluator
 
@@ -22,28 +26,17 @@ def _fresh_genomes(cfg: neat.Config, n: int = 3) -> list:
     return list(pop.population.values())[:n]
 
 
-def test_evaluate_assigns_fitness_to_all():
+def test_evaluate_assigns_finite_fitness_to_all():
     cfg = _make_cfg()
     mazes = make_maze_set(2, seed=123)
     ev = SelfPlayEvaluator(mazes, cfg)
     chasers = _fresh_genomes(cfg, 3)
     runners = _fresh_genomes(cfg, 3)
     ev.evaluate_generation(chasers, runners)
-    assert all(g.fitness is not None for g in chasers)
-    assert all(g.fitness is not None for g in runners)
-    assert all(g.fitness >= 0 for g in chasers)
-    assert all(g.fitness >= 0 for g in runners)
-
-
-def test_fitness_is_finite():
-    cfg = _make_cfg()
-    mazes = make_maze_set(2, seed=123)
-    ev = SelfPlayEvaluator(mazes, cfg)
-    chasers = _fresh_genomes(cfg, 2)
-    runners = _fresh_genomes(cfg, 2)
-    ev.evaluate_generation(chasers, runners)
-    for g in chasers + runners:
-        assert math.isfinite(g.fitness)
+    for genome in chasers + runners:
+        assert genome.fitness is not None
+        assert genome.fitness >= 0
+        assert math.isfinite(genome.fitness)
 
 
 def test_config_dims_match_network():
@@ -54,19 +47,45 @@ def test_config_dims_match_network():
     assert cfg.genome_config.num_inputs == input_size()
     assert cfg.genome_config.num_outputs == NUM_ACTIONS
 
+    # 长训使用的低分配执行器必须与 neat-python 官方前馈网络逐输出一致。
+    from src.neat_network import AllocationLightFeedForwardNetwork
+    genome = _fresh_genomes(cfg, 1)[0]
+    builtin = neat.nn.FeedForwardNetwork.create(genome, cfg)
+    allocation_light = AllocationLightFeedForwardNetwork.create(genome, cfg)
+    observation = [index / input_size() for index in range(input_size())]
+    expected = builtin.activate(observation)
+    actual = list(allocation_light.activate(observation))
+    assert all(
+        math.isclose(left, right, rel_tol=1e-12, abs_tol=1e-12)
+        for left, right in zip(actual, expected)
+    )
+
+    signature = [
+        (node, tuple((source, weight) for source, weight in links))
+        for node, _activation, _bias, _response, links
+        in allocation_light.node_evals
+    ]
+    genome.connections = dict(reversed(list(genome.connections.items())))
+    reordered = AllocationLightFeedForwardNetwork.create(genome, cfg)
+    reordered_signature = [
+        (node, tuple((source, weight) for source, weight in links))
+        for node, _activation, _bias, _response, links in reordered.node_evals
+    ]
+    assert reordered_signature == signature
+
 
 def test_runner_who_survives_scores_more_than_caught():
-    """跑方存活越久分越高：构造一个被立刻抓住 vs 一个撑满 600 帧的对照。
+    """跑方存活越久分越高：构造一个被立刻抓住 vs 一个撑满回合的对照。
 
     直接用内部 _score_runner 验证奖励公式形状，避免依赖网络策略。
     """
     cfg = _make_cfg()
     mazes = make_maze_set(1, seed=7)
     ev = SelfPlayEvaluator(mazes, cfg)
-    survive = ev._score_runner("runner", 600)   # 撑满
+    survive = ev._score_runner("runner", MAX_FRAMES_PER_EPISODE)
     caught = ev._score_runner("chaser", 5)      # 5 帧被抓
     assert survive > caught
-    assert survive == 600 * 2                    # frames_survived * 2
+    assert survive == MAX_FRAMES_PER_EPISODE * 2
     assert caught == 5                           # 仅 frames_survived
 
 
@@ -75,6 +94,16 @@ def test_chaser_who_catches_scores_more_than_misses():
     mazes = make_maze_set(1, seed=7)
     ev = SelfPlayEvaluator(mazes, cfg)
     fast = ev._score_chaser("chaser", 5)   # 5 帧抓住
-    miss = ev._score_chaser("runner", 600)  # 没抓住（runner 赢）
-    assert fast == 1000 - 5
+    miss = ev._score_chaser("runner", MAX_FRAMES_PER_EPISODE)
+    assert fast == CHASER_CAPTURE_REWARD - 5
     assert miss == 0
+
+    no_progress = ev._score_chaser_progress(100.0, 100.0)
+    half_progress = ev._score_chaser_progress(100.0, 50.0)
+    full_progress = ev._score_chaser_progress(100.0, 0.0)
+    assert no_progress == 0.0
+    assert 0.0 < half_progress < full_progress
+    # 即使最后一帧才捕获，胜利基础分也高于未捕获的最大塑形分。
+    assert ev._score_chaser(
+        "chaser", MAX_FRAMES_PER_EPISODE,
+    ) > full_progress

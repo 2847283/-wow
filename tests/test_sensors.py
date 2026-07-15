@@ -8,7 +8,7 @@ maze = generate_corridor_maze(random.Random(1))
 def test_input_size_matches_observe_length():
     a = sensors.observe(30, 30, 100, 100, maze)
     assert len(a) == sensors.input_size()
-    assert len(a) == SENSOR_RAYS + 3
+    assert len(a) == 3
 
 def test_ray_hits_outer_wall_quickly_near_corner():
     # chaser 起点 cell(1,1) 中心 (30,30)；向左(+x 负向=第3索引/180°)应很快碰到外墙
@@ -31,14 +31,12 @@ def test_observe_all_values_in_unit_range():
         assert -1.0 - 1e-6 <= v <= 1.0 + 1e-6
 
 def test_opponent_relative_features():
-    # self 在 (30,30)，对手在 (130,30)：rdx≈100 归一 >0，rdy≈0
+    # self 在 (30,30)，对手在同一走廊右侧：下一 waypoint 朝右。
     a = sensors.observe(30, 30, 130, 30, maze)
-    rdx_norm = a[SENSOR_RAYS]
-    rdy_norm = a[SENSOR_RAYS + 1]
-    dist_norm = a[SENSOR_RAYS + 2]
-    assert rdx_norm > 0.05
-    assert abs(rdy_norm) < 0.05
-    assert dist_norm > rdx_norm - 0.01  # 距离≥|rdx|
+    route_dx, route_dy, dist_norm = a
+    assert route_dx > 0.5
+    assert abs(route_dy) < 0.05
+    assert 0.05 < dist_norm < 0.2
 
 def test_rays_symmetric_left_right_in_symmetric_spot():
     # 在走廊正中，左右射线距离应接近（走廊宽 1 cell，左右都是墙边）

@@ -1,6 +1,6 @@
 """人 vs AI 对战模式。
 
-加载训练产物（checkpoints/chaser_final.pkl 或 runner_final.pkl）+ mazes.pkl，
+加载训练产物（优先 *_best.pkl，回退 *_final.pkl）+ mazes.pkl，
 人扮演指定角色，AI 扮演对方，pygame 实时渲染 + 键盘控制。
 
 操作：
@@ -9,18 +9,16 @@
 人类动作映射到 game_env.ACTIONS：
     0 不动  1 上  2 下  3 左  4 右
 """
-import os
-import pickle
-
-import neat
 import pygame
 
-from config.game_config import NEAT_CONFIG_PATH, GLOBAL_RNG
+from src.checkpoint_io import (
+    CKPT,
+    load_checkpoints,
+    load_neat_config,
+)
 from src.game_env import GameEnv
-from src.controller import Controller, controller_from_genome
+from src.controller import controller_from_genome
 from src.renderer import Renderer
-
-CKPT = os.path.join(os.path.dirname(__file__), "..", "checkpoints")
 
 # 键 → 动作 ID（与 game_env.ACTIONS 对齐）
 KEY_TO_ACTION = {
@@ -31,40 +29,29 @@ KEY_TO_ACTION = {
 }
 
 
-def _load_neat_config() -> neat.Config:
-    return neat.Config(
-        neat.DefaultGenome, neat.DefaultReproduction,
-        neat.DefaultSpeciesSet, neat.DefaultStagnation, NEAT_CONFIG_PATH,
-    )
+def _load_neat_config():
+    return load_neat_config()
 
 
-def _load_checkpoints() -> tuple:
+def _load_checkpoints(use_best: bool = False) -> tuple:
     """返回 (maze, chaser_genome, runner_genome)。
 
-    优先用 *_final.pkl；缺失则给出清晰报错，指引先训练。
+    默认严格加载 *_final.pkl；play/watch 传 use_best=True 时，只有双角色
+    best 都存在才一起使用，避免混用不同选择状态。
     """
-    mazes_path = os.path.join(CKPT, "mazes.pkl")
-    chaser_path = os.path.join(CKPT, "chaser_final.pkl")
-    runner_path = os.path.join(CKPT, "runner_final.pkl")
-    for p in (mazes_path, chaser_path, runner_path):
-        if not os.path.exists(p):
-            raise FileNotFoundError(
-                f"找不到 {p}。请先运行 `python main.py train` 完成训练。"
-            )
-    with open(mazes_path, "rb") as f:
-        maze_data = pickle.load(f)
-    maze = maze_data["mazes"][0] if isinstance(maze_data, dict) else maze_data[0]
-    with open(chaser_path, "rb") as f:
-        chaser_genome = pickle.load(f)
-    with open(runner_path, "rb") as f:
-        runner_genome = pickle.load(f)
-    return maze, chaser_genome, runner_genome
+    return load_checkpoints(use_best=use_best, ckpt_dir=CKPT)
 
 
-def _human_action(pressed_keys) -> int:
+def _human_action(pressed_keys, keydown_events=()) -> int:
     """把当前按下的键转成动作。多键时取一个确定优先级（上>下>左>右）。"""
     for key, action in KEY_TO_ACTION.items():
         if pressed_keys[key]:
+            return action
+    # A quick tap can begin and end between two key-state polls.  Preserve it
+    # from the KEYDOWN events returned by Renderer.pump_events().
+    for key in keydown_events:
+        action = KEY_TO_ACTION.get(key)
+        if action is not None:
             return action
     return 0
 
@@ -74,7 +61,7 @@ def play(human_role: str = "chaser") -> None:
     if human_role not in ("chaser", "runner"):
         raise ValueError(f"human_role 必须是 'chaser' 或 'runner'，收到 {human_role!r}")
 
-    maze, chaser_genome, runner_genome = _load_checkpoints()
+    maze, chaser_genome, runner_genome = _load_checkpoints(use_best=True)
     cfg = _load_neat_config()
     ai_role = "runner" if human_role == "chaser" else "chaser"
     ai_genome = runner_genome if ai_role == "runner" else chaser_genome
@@ -88,11 +75,12 @@ def play(human_role: str = "chaser") -> None:
 
     try:
         while True:
-            if "__quit__" in renderer.pump_events():
+            events = renderer.pump_events()
+            if "__quit__" in events:
                 break
 
             keys = pygame.key.get_pressed()
-            human_action = _human_action(keys)
+            human_action = _human_action(keys, events)
 
             if human_role == "chaser":
                 ai_action = ai_ctrl.act(env.sense(ai_role))

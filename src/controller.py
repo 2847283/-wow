@@ -5,6 +5,7 @@
 返回长度 == NUM_ACTIONS 的激活值即可（neat-python 的前馈网络正好满足）。
 """
 from src.game_env import NUM_ACTIONS
+from src.neat_network import AllocationLightFeedForwardNetwork
 
 
 class Controller:
@@ -29,6 +30,5 @@ def controller_from_genome(genome, config) -> Controller:
     genome/config 的真实类型由 Task 7（NEAT 评估器）提供；
     这里只依赖 neat.nn.FeedForwardNetwork.create 的契约。
     """
-    import neat
-    net = neat.nn.FeedForwardNetwork.create(genome, config)
+    net = AllocationLightFeedForwardNetwork.create(genome, config)
     return Controller(net)

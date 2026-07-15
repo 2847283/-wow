@@ -4,10 +4,8 @@
     mazes.pkl              —— 当前 seed 生成的 NUM_MAZES 个迷宫快照，供 play/watch 复现
     chaser_gen{N}.pkl      —— 每代追方 champion genome
     runner_gen{N}.pkl      —— 每代跑方 champion genome
-    chaser_final.pkl       —— 训练结束追方 champion
-    runner_final.pkl       —— 训练结束跑方 champion
-    chaser_pop_final.pkl   —— 最后一代追方整代（含 config 友好的可复现存档）
-    runner_pop_final.pkl   —— 最后一代跑方整代
+    chaser_final.pkl       —— 最后一个已评估代的追方 champion
+    runner_final.pkl       —— 最后一个已评估代的跑方 champion
 
 复现契约：play/watch 读 mazes.pkl，保证对战用的迷宫与训练一致。
 """
@@ -30,8 +28,11 @@ def _ensure_ckpt_dir() -> str:
 
 
 def _save_champion(genomes, path: str) -> None:
-    """把适应度最高的 genome pickle 落盘。fitness 为 None 按 0 处理。"""
-    best = max(genomes, key=lambda g: g.fitness if g.fitness is not None else 0.0)
+    """把已评估 genome 中适应度最高者 pickle 落盘。"""
+    evaluated = [genome for genome in genomes if genome.fitness is not None]
+    if not evaluated:
+        raise ValueError("没有已评估 genome，无法保存 champion")
+    best = max(evaluated, key=lambda genome: genome.fitness)
     with open(path, "wb") as f:
         pickle.dump(best, f)
 
@@ -43,9 +44,21 @@ def _next_generation(pop: neat.Population, cfg: neat.Config) -> neat.Population:
     evaluate_genomes 回调之外同时拿到两个种群的 genome 列表，所以这里
     显式调用 reproduction/species，自己控制迭代节奏。
     """
-    pop.reproduction.reproduce(cfg, pop.species, cfg.pop_size, pop.generation)
-    pop.generation += 1
+    pop.population = pop.reproduction.reproduce(
+        cfg, pop.species, cfg.pop_size, pop.generation,
+    )
+
+    if not pop.species.species:
+        pop.reporters.complete_extinction()
+        if cfg.reset_on_extinction:
+            pop.population = pop.reproduction.create_new(
+                cfg.genome_type, cfg.genome_config, cfg.pop_size,
+            )
+        else:
+            raise neat.CompleteExtinctionException()
+
     pop.species.speciate(cfg, pop.population, pop.generation)
+    pop.generation += 1
     return pop
 
 
@@ -57,6 +70,9 @@ def run(generations: int = 100,
     seed 仅作日志展示用；迷宫复现完全靠 GLOBAL_RNG（由 main.py --seed 初始化），
     这样 play/watch 只要加载 mazes.pkl 即可，不必重传 seed。
     """
+    if generations < 1:
+        raise ValueError("generations 必须至少为 1，才能产生已评估 champion")
+
     cfg = neat.Config(
         neat.DefaultGenome, neat.DefaultReproduction,
         neat.DefaultSpeciesSet, neat.DefaultStagnation, neat_config_path,
@@ -74,7 +90,7 @@ def run(generations: int = 100,
     print(f"[train] 生成 {len(mazes)} 个迷宫，已存 {mazes_path}")
 
     # —— 双种群 + 评估器 ——
-    evaluator = SelfPlayEvaluator(mazes, cfg, rng=GLOBAL_RNG)
+    evaluator = SelfPlayEvaluator(mazes, cfg, rng=GLOBAL_RNG, strict=True)
     chaser_pop = neat.Population(cfg)
     runner_pop = neat.Population(cfg)
 
@@ -90,16 +106,16 @@ def run(generations: int = 100,
                   if g.fitness is not None), default=0.0)
         print(f"[Gen {gen}] 追方最佳={cb:.1f}  跑方最佳={rb:.1f}")
 
-        # 每代 champion 落盘（用 _final 作占位，循环结束再覆盖最新）
+        # 每代 champion 落盘；最后一代的同一批已评估 genome 也会写入 final。
         _save_champion(chaser_genomes, os.path.join(ckpt, "chaser_gen%d.pkl" % gen))
         _save_champion(runner_genomes, os.path.join(ckpt, "runner_gen%d.pkl" % gen))
 
-        chaser_pop = _next_generation(chaser_pop, cfg)
-        runner_pop = _next_generation(runner_pop, cfg)
+        # 只在还需要评估下一代时繁殖，避免训练结束后留下未评估种群。
+        if gen + 1 < generations:
+            chaser_pop = _next_generation(chaser_pop, cfg)
+            runner_pop = _next_generation(runner_pop, cfg)
 
-    # —— 收尾：最终 champion ——
-    chaser_genomes = list(chaser_pop.population.values())
-    runner_genomes = list(runner_pop.population.values())
+    # —— 收尾：严格保存最后一个已评估代的 champion ——
     _save_champion(chaser_genomes, os.path.join(ckpt, "chaser_final.pkl"))
     _save_champion(runner_genomes, os.path.join(ckpt, "runner_final.pkl"))
     print("[train] 训练完成：chaser_final.pkl / runner_final.pkl 已落盘")
