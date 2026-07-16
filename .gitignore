@@ -6,7 +6,11 @@ __pycache__/
 .pytest_cache/
 .tmp/
 .test-tmp*/
+.pytest-tmp/
+.pytest-work/
+.test-artifacts/
 pytest-cache-files-*/
+runs/
 
 # 误生成/误拷的本地垃圾，勿提交
 nul

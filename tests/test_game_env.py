@@ -72,3 +72,39 @@ def test_step_after_done_is_safe():
 def test_num_actions_is_5():
     assert NUM_ACTIONS == 5
     assert set(ACTIONS.keys()) == {0, 1, 2, 3, 4}
+
+
+def test_legal_actions_exclude_local_wall_moves():
+    env = GameEnv(maze)
+    legal = env.legal_actions("chaser")
+
+    assert 0 in legal
+    assert 1 not in legal
+    assert 3 not in legal
+    assert 4 in legal
+
+
+def test_wall_stagnation_visited_and_route_telemetry():
+    env = GameEnv(maze)
+    env.step(1, 0)
+    blocked = env.telemetry_snapshot("chaser")
+    assert blocked["wall_attempts"] == 1
+    assert blocked["stagnant_frames"] == 1
+    assert blocked["wall_rate"] == 1.0
+
+    for _ in range(4):
+        env.step(4, 0)
+    moving = env.telemetry_snapshot("chaser")
+    assert moving["visited_cells"] >= 2
+    assert moving["max_stagnation"] >= 1
+    assert "route_progress" in moving
+
+
+def test_masked_wall_attempt_is_counted_even_when_fallback_moves():
+    env = GameEnv(maze)
+    before = env.chaser.x
+    env.step(4, 0, chaser_attempted_wall=True)
+
+    telemetry = env.telemetry_snapshot("chaser")
+    assert env.chaser.x > before
+    assert telemetry["wall_attempts"] == 1

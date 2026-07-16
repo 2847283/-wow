@@ -7,7 +7,7 @@ no_fitness_termination = True
 
 [DefaultGenome]
 # Network: 3 inputs (route waypoint dx/dy/distance), 5 actions.
-num_inputs              = 3
+num_inputs              = 7
 num_hidden              = 0
 num_outputs             = 5
 initial_connection      = full

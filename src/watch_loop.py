@@ -15,6 +15,7 @@ import time
 
 import pygame
 
+from src.checkpoint_io import load_run_checkpoints
 from src.game_env import GameEnv
 from src.controller import controller_from_genome
 from src.renderer import Renderer
@@ -24,15 +25,24 @@ from src.play_loop import _load_checkpoints, _load_neat_config
 END_PAUSE = 1.5
 
 
-def _make_controllers(cfg):
+def _make_controllers(cfg, run_root=None):
     """加载双 champion，返回 (chaser_ctrl, runner_ctrl)。"""
-    _, chaser_genome, runner_genome = _load_checkpoints(use_best=True)
+    _, chaser_genome, runner_genome = _load_checkpoints(
+        use_best=True,
+        run_root=run_root,
+    )
     chaser_ctrl = controller_from_genome(chaser_genome, cfg)
     runner_ctrl = controller_from_genome(runner_genome, cfg)
     return chaser_ctrl, runner_ctrl
 
 
-def _load_mazes():
+def _load_mazes(run_root=None):
+    if run_root is not None:
+        mazes, _chaser, _runner, _manifest = load_run_checkpoints(
+            run_root,
+            use_selected=True,
+        )
+        return mazes
     mazes_path = os.path.join(
         os.path.dirname(__file__), "..", "checkpoints", "mazes.pkl"
     )
@@ -41,14 +51,14 @@ def _load_mazes():
     return data["mazes"] if isinstance(data, dict) else data
 
 
-def watch(fps: int | None = None) -> None:
+def watch(fps: int | None = None, run_root=None) -> None:
     """fps=None 用配置默认；可传整数加速/减速观战。
 
     循环逻辑：当前局结束 → 停 END_PAUSE 秒 → 下一迷宫 → 全部打完回到第 0 个。
     """
     cfg = _load_neat_config()
-    chaser_ctrl, runner_ctrl = _make_controllers(cfg)
-    mazes = _load_mazes()
+    chaser_ctrl, runner_ctrl = _make_controllers(cfg, run_root=run_root)
+    mazes = _load_mazes(run_root=run_root)
     if not mazes:
         raise FileNotFoundError("mazes.pkl 为空，请先运行 `python main.py train`。")
 
@@ -75,9 +85,17 @@ def watch(fps: int | None = None) -> None:
                 continue
 
             if not env.done:
+                chaser = chaser_ctrl.decide(
+                    env.sense("chaser"), env.legal_actions("chaser"),
+                )
+                runner = runner_ctrl.decide(
+                    env.sense("runner"), env.legal_actions("runner"),
+                )
                 res = env.step(
-                    chaser_ctrl.act(env.sense("chaser")),
-                    runner_ctrl.act(env.sense("runner")),
+                    chaser.action,
+                    runner.action,
+                    chaser_attempted_wall=chaser.attempted_wall,
+                    runner_attempted_wall=runner.attempted_wall,
                 )
                 caption = f"迷宫 {maze_idx + 1}/{len(mazes)}"
                 renderer.draw(env, {"caption": caption, "fps": fps})

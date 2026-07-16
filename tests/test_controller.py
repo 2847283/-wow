@@ -71,3 +71,20 @@ def test_controller_from_genome_bridges_net(monkeypatch):
     c = ctrl_mod.controller_from_genome(genome, config)
     assert created["genome"] is genome and created["config"] is config
     assert c.act([0.0] * 11) == 2  # fake_net 输出下标 2 最大
+
+
+def test_decide_masks_illegal_argmax_and_records_wall_attempt():
+    controller = Controller(FakeNet([0.0, 1.0, 0.4, 0.2, 0.8]))
+    decision = controller.decide([0.0, 0.0, 0.0], legal_actions={0, 2, 4})
+
+    assert decision.requested_action == 1
+    assert decision.action == 4
+    assert decision.attempted_wall is True
+
+
+def test_decide_keeps_legal_argmax_without_wall_attempt():
+    controller = Controller(FakeNet([0.0, 0.1, 0.9, 0.2, 0.8]))
+    decision = controller.decide([0.0, 0.0, 0.0], legal_actions={0, 2, 4})
+
+    assert decision.action == decision.requested_action == 2
+    assert decision.attempted_wall is False

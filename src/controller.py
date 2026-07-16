@@ -1,34 +1,61 @@
-"""AI 控制器：把观测向量（来自 sensors.observe）映射到一个离散动作 ID。
+"""Map network outputs to deterministic, locally legal game actions."""
+from __future__ import annotations
 
-动作 ID 约定见 game_env.ACTIONS（0 不动 / 1 上 / 2 下 / 3 左 / 4 右）。
-控制器本身不关心网络实现，只要 net.activate(obs)->list[float]
-返回长度 == NUM_ACTIONS 的激活值即可（neat-python 的前馈网络正好满足）。
-"""
+from dataclasses import dataclass
+from typing import Iterable
+
 from src.game_env import NUM_ACTIONS
 from src.neat_network import AllocationLightFeedForwardNetwork
 
 
-class Controller:
-    """包装一个带 activate() 的网络，argmax 选动作。"""
+@dataclass(frozen=True)
+class ActionDecision:
+    action: int
+    requested_action: int
+    attempted_wall: bool
 
+
+class Controller:
     def __init__(self, net):
         self.net = net
 
-    def act(self, obs: list[float]) -> int:
-        out = self.net.activate(obs)
-        # argmax：取最大激活值对应的动作；并列时取最小下标（确定、可复现）
-        best, best_i = out[0], 0
-        for i in range(1, len(out)):
-            if out[i] > best:
-                best, best_i = out[i], i
-        return best_i
+    def decide(
+            self,
+            obs: list[float],
+            legal_actions: Iterable[int] | None = None,
+            ) -> ActionDecision:
+        outputs = self.net.activate(obs)
+        if len(outputs) < NUM_ACTIONS:
+            raise ValueError(
+                f"network returned {len(outputs)} outputs; expected {NUM_ACTIONS}"
+            )
+        requested = max(
+            range(NUM_ACTIONS),
+            key=lambda index: (outputs[index], -index),
+        )
+        legal = set(range(NUM_ACTIONS)) if legal_actions is None else {
+            action for action in legal_actions if 0 <= action < NUM_ACTIONS
+        }
+        if not legal:
+            raise ValueError("legal_actions must contain at least one action")
+        selected = max(
+            legal,
+            key=lambda index: (outputs[index], -index),
+        )
+        return ActionDecision(
+            action=selected,
+            requested_action=requested,
+            attempted_wall=requested != 0 and requested not in legal,
+        )
+
+    def act(
+            self,
+            obs: list[float],
+            legal_actions: Iterable[int] | None = None,
+            ) -> int:
+        return self.decide(obs, legal_actions).action
 
 
 def controller_from_genome(genome, config) -> Controller:
-    """用 neat-python 把 genome 实例化成前馈网络并包成 Controller。
-
-    genome/config 的真实类型由 Task 7（NEAT 评估器）提供；
-    这里只依赖 neat.nn.FeedForwardNetwork.create 的契约。
-    """
     net = AllocationLightFeedForwardNetwork.create(genome, config)
     return Controller(net)

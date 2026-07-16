@@ -1,138 +1,138 @@
-"""Select validated best checkpoints without changing *_final semantics."""
-import json
-import os
-import pickle
+"""Select one compatible same-generation chaser/runner pair."""
+from __future__ import annotations
 
-from src.controller import controller_from_genome
-from src.checkpoint_io import load_neat_config
-from src.maze import make_maze_set
-from src.performance_eval import (
-    _controller_policy,
-    _evaluate_pair,
-    _route_greedy,
-    _seeded_random,
-    _stationary,
+from pathlib import Path
+
+from src.checkpoint_io import (
+    atomic_json_dump,
+    committed_generations,
+    load_generation,
 )
-from src.training_loop import CKPT
+from src.evaluation_suites import SELECTION_SEED, make_selection_suite
+from src.performance_eval import GenomeBundle, evaluate_bundle
+from src.sensors import CURRENT_SENSOR_VERSION
 
 
-def _load(path: str):
-    with open(path, "rb") as handle:
-        return pickle.load(handle)
+def _selection_scores(summaries: dict) -> tuple[float, float, tuple]:
+    stationary = summaries["chaser_vs_stationary"]
+    random_runner = summaries["chaser_vs_random"]
+    greedy = summaries["route_greedy_vs_runner"]
+    self_play = summaries["ai_self_play"]
 
-
-def _atomic_pickle(value, path: str) -> None:
-    temporary = path + ".tmp"
-    with open(temporary, "wb") as handle:
-        pickle.dump(value, handle, protocol=pickle.HIGHEST_PROTOCOL)
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(temporary, path)
-
-
-def _atomic_json(value, path: str) -> None:
-    temporary = path + ".tmp"
-    with open(temporary, "w", encoding="utf-8") as handle:
-        json.dump(value, handle, ensure_ascii=False, indent=2)
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(temporary, path)
-
-
-def _completed_generation_count() -> int:
-    state = _load(os.path.join(CKPT, "training_state.pkl"))
-    return state["next_generation"]
+    chaser_score = (
+        0.5 * (
+            stationary.chaser_capture_rate
+            + random_runner.chaser_capture_rate
+        )
+        + 0.1 * min(
+            1.0,
+            (
+                stationary.chaser_route_progress
+                + random_runner.chaser_route_progress
+            ) / 2000.0,
+        )
+        - 0.2 * (
+            stationary.chaser_wall_rate
+            + random_runner.chaser_wall_rate
+        ) / 2.0
+        - 0.1 * (
+            stationary.chaser_stagnation_rate
+            + random_runner.chaser_stagnation_rate
+        ) / 2.0
+    )
+    runner_score = (
+        greedy.runner_survival_rate
+        + 0.2 * min(1.0, greedy.runner_visited_cells / 50.0)
+        + 0.1 * min(1.0, greedy.runner_route_progress / 1000.0)
+        - 0.25 * greedy.runner_wall_rate
+        - 0.2 * greedy.runner_stagnation_rate
+    )
+    behavior_penalty = (
+        self_play.chaser_wall_rate
+        + self_play.runner_wall_rate
+        + self_play.chaser_stagnation_rate
+        + self_play.runner_stagnation_rate
+    )
+    key = (
+        min(chaser_score, runner_score),
+        chaser_score + runner_score,
+        -behavior_penalty,
+    )
+    return chaser_score, runner_score, key
 
 
 def select_best(
-        maze_count: int = 12,
-        seed: int = 20260714,
+        run_root: str | Path,
+        maze_count: int = 24,
+        seed: int = SELECTION_SEED,
         generation_count: int | None = None,
         ) -> dict:
-    """Validate every completed generation and persist the best role genomes."""
+    """Evaluate complete generation pairs on selection data only."""
     if maze_count < 1:
-        raise ValueError("maze_count 必须至少为 1")
-    completed = _completed_generation_count()
-    count = completed if generation_count is None else min(
-        generation_count, completed,
-    )
-    if count < 1:
-        raise ValueError("没有已完成的世代可供选择")
+        raise ValueError("maze_count must be at least 1")
+    root = Path(run_root).resolve()
+    generations = list(committed_generations(root))
+    if generation_count is not None:
+        generations = generations[:generation_count]
+    if not generations:
+        raise ValueError("no committed generation is available for selection")
+    mazes = make_selection_suite(maze_count, seed=seed)
+    winner = None
 
-    cfg = load_neat_config()
-    mazes = make_maze_set(maze_count, seed=seed)
-    best_chaser = None
-    best_chaser_key = None
-    best_chaser_metrics = None
-    best_runner = None
-    best_runner_key = None
-    best_runner_metrics = None
-
-    for generation in range(count):
-        chaser = _load(os.path.join(CKPT, f"chaser_gen{generation}.pkl"))
-        runner = _load(os.path.join(CKPT, f"runner_gen{generation}.pkl"))
-
-        chaser_controller = controller_from_genome(chaser, cfg)
-        chaser_policy = _controller_policy(chaser_controller, "chaser")
-        stationary = _evaluate_pair(mazes, chaser_policy, _stationary)
-        random_runner = _evaluate_pair(
-            mazes, chaser_policy, _seeded_random(seed + 1),
+    for generation in generations:
+        values, manifest = load_generation(root, generation)
+        bundle = GenomeBundle(
+            chaser=values["chaser_champion"],
+            runner=values["runner_champion"],
+            label=f"gen{generation}",
+            sensor_version=manifest.get(
+                "sensor_version", CURRENT_SENSOR_VERSION,
+            ),
+            legal_mask=True,
+            generation=generation,
         )
-        chaser_key = (
-            stationary.chaser_wins + random_runner.chaser_wins,
-            -(stationary.mean_closest_distance + random_runner.mean_closest_distance),
-            -(stationary.mean_frames + random_runner.mean_frames),
-        )
-        if best_chaser_key is None or chaser_key > best_chaser_key:
-            best_chaser_key = chaser_key
-            best_chaser = (generation, chaser)
-            best_chaser_metrics = {
-                "stationary_captures": stationary.chaser_wins,
-                "random_captures": random_runner.chaser_wins,
-                "stationary_mean_frame": stationary.mean_frames,
-                "random_mean_frame": random_runner.mean_frames,
-                "stationary_closest": stationary.mean_closest_distance,
-                "random_closest": random_runner.mean_closest_distance,
-            }
+        summaries = evaluate_bundle(mazes, bundle, seed=seed)
+        chaser_score, runner_score, key = _selection_scores(summaries)
+        candidate = {
+            "key": (*key, generation),
+            "generation": generation,
+            "chaser_score": chaser_score,
+            "runner_score": runner_score,
+            "chaser_sha256": manifest["files"]["chaser_champion"]["sha256"],
+            "runner_sha256": manifest["files"]["runner_champion"]["sha256"],
+            "metrics": {
+                name: summary.to_dict()
+                for name, summary in summaries.items()
+            },
+        }
+        if winner is None or candidate["key"] > winner["key"]:
+            winner = candidate
+        if generation % 10 == 0 or generation == generations[-1]:
+            print(
+                f"[select-best] evaluated gen{generation}; "
+                f"joint-floor={key[0]:.3f}"
+            )
 
-        runner_controller = controller_from_genome(runner, cfg)
-        runner_policy = _controller_policy(runner_controller, "runner")
-        route_match = _evaluate_pair(
-            mazes, lambda env: _route_greedy(env, "chaser"), runner_policy,
-        )
-        runner_key = (
-            route_match.runner_wins,
-            route_match.mean_frames,
-            route_match.mean_closest_distance,
-        )
-        if best_runner_key is None or runner_key > best_runner_key:
-            best_runner_key = runner_key
-            best_runner = (generation, runner)
-            best_runner_metrics = {
-                "route_greedy_survivals": route_match.runner_wins,
-                "route_greedy_mean_frame": route_match.mean_frames,
-                "route_greedy_closest": route_match.mean_closest_distance,
-            }
-
-        if generation % 10 == 0 or generation + 1 == count:
-            print(f"[select-best] validated gen{generation}/{count - 1}")
-
-    chaser_generation, chaser_genome = best_chaser
-    runner_generation, runner_genome = best_runner
-    _atomic_pickle(chaser_genome, os.path.join(CKPT, "chaser_best.pkl"))
-    _atomic_pickle(runner_genome, os.path.join(CKPT, "runner_best.pkl"))
     metadata = {
-        "validation_seed": seed,
-        "maze_count": maze_count,
-        "evaluated_generations": count,
-        "chaser_generation": chaser_generation,
-        "chaser_metrics": best_chaser_metrics,
-        "runner_generation": runner_generation,
-        "runner_metrics": best_runner_metrics,
+        "schema_version": 1,
+        "run_id": root.name,
+        "selection_seed": seed,
+        "maze_count": len(mazes),
+        "evaluated_generations": generations,
+        "generation": winner["generation"],
+        "chaser_sha256": winner["chaser_sha256"],
+        "runner_sha256": winner["runner_sha256"],
+        "chaser_score": winner["chaser_score"],
+        "runner_score": winner["runner_score"],
+        "joint_floor": winner["key"][0],
+        "metrics": winner["metrics"],
     }
-    _atomic_json(metadata, os.path.join(CKPT, "best_checkpoints.json"))
+    output = root / "metadata" / "selection.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    atomic_json_dump(metadata, output)
     print(
-        f"[select-best] chaser=gen{chaser_generation} "
-        f"runner=gen{runner_generation}"
+        f"[select-best] selected compatible pair gen{metadata['generation']} "
+        f"chaser={metadata['chaser_score']:.3f} "
+        f"runner={metadata['runner_score']:.3f}"
     )
     return metadata

@@ -89,6 +89,12 @@ def test_runner_who_survives_scores_more_than_caught():
     assert caught == 5                           # 仅 frames_survived
 
 
+def test_training_cutoff_is_not_scored_as_escape():
+    """A short evaluator budget must not manufacture a runner victory."""
+    assert SelfPlayEvaluator._score_runner("truncated", 450) == 450
+    assert SelfPlayEvaluator._score_runner("runner", 450) == 900
+
+
 def test_chaser_who_catches_scores_more_than_misses():
     cfg = _make_cfg()
     mazes = make_maze_set(1, seed=7)
@@ -107,3 +113,47 @@ def test_chaser_who_catches_scores_more_than_misses():
     assert ev._score_chaser(
         "chaser", MAX_FRAMES_PER_EPISODE,
     ) > full_progress
+
+
+def test_runner_behavior_score_rewards_exploration_and_escape():
+    explored = {
+        "visited_cells": 25,
+        "route_progress": 300.0,
+        "wall_attempts": 2,
+        "stagnant_frames": 20,
+        "start_route_distance": 500.0,
+    }
+    stuck = {
+        "visited_cells": 1,
+        "route_progress": 0.0,
+        "wall_attempts": 400,
+        "stagnant_frames": 850,
+        "start_route_distance": 500.0,
+    }
+
+    assert SelfPlayEvaluator._score_runner_behavior(explored) > (
+        SelfPlayEvaluator._score_runner_behavior(stuck)
+    )
+
+
+def test_evaluator_uses_current_hof_and_script_opponents():
+    cfg = _make_cfg()
+    mazes = make_maze_set(1, seed=31)
+    chaser = _fresh_genomes(cfg, 1)
+    runner = _fresh_genomes(cfg, 1)
+    historical_chaser = _fresh_genomes(cfg, 1)[0]
+    historical_runner = _fresh_genomes(cfg, 1)[0]
+    evaluator = SelfPlayEvaluator(
+        mazes,
+        cfg,
+        hall_of_fame={
+            "chaser": [(0, historical_chaser)],
+            "runner": [(0, historical_runner)],
+        },
+    )
+
+    evaluator.evaluate_generation(chaser, runner)
+
+    assert evaluator.last_evaluation_counts["current"] > 0
+    assert evaluator.last_evaluation_counts["hall_of_fame"] > 0
+    assert evaluator.last_evaluation_counts["script"] > 0

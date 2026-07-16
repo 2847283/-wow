@@ -1,91 +1,131 @@
-"""传感器：通向对手的可行路径提示。
+"""Role-aware route observations backed by bounded target-distance fields."""
+from __future__ import annotations
 
-路径提示给出最短可通行路线的下一格方向与剩余距离。方向范围 [-1, 1]，
-距离范围 [0, 1]；长度固定并与 NEAT 输入数对齐。墙射线函数保留给
-诊断与渲染，但 waypoint 已编码墙拓扑，不再把冗余射线喂给网络。
-"""
-from array import array
-from collections import deque
+from collections import OrderedDict
 import math
-from config.game_config import (
-    CELL,
-    SENSOR_RAYS, SENSOR_MAX_DIST, SENSOR_RAY_CACHE_SIZE, OPPONENT_MAX_DIST,
-)
 
-# 8 方向单位向量（弧度），从 +x(0) 开始逆时针每 45°
-RAY_DIRS = [(math.cos(2 * math.pi * i / SENSOR_RAYS),
-             math.sin(2 * math.pi * i / SENSOR_RAYS))
-            for i in range(SENSOR_RAYS)]
+from config.game_config import CELL, ROUTE_FIELD_CACHE_SIZE, SENSOR_MAX_DIST
 
 
-def _build_route_table(maze):
-    """Precompute compact all-pairs next hops for one static maze."""
-    cells = [
-        (x, y)
-        for y in range(maze.rows)
-        for x in range(maze.cols)
-        if not maze.is_wall(x, y)
-    ]
-    cell_index = [-1] * (maze.cols * maze.rows)
-    for index, (x, y) in enumerate(cells):
-        cell_index[y * maze.cols + x] = index
+CURRENT_SENSOR_VERSION = "runner-escape-wall-v3"
+LEGACY_SENSOR_VERSION = "legacy-chase-v1"
+_CARDINALS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
-    neighbors = []
-    for x, y in cells:
-        adjacent = []
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            nx, ny = x + dx, y + dy
-            if not maze.is_wall(nx, ny):
-                adjacent.append(cell_index[ny * maze.cols + nx])
-        neighbors.append(adjacent)
 
-    count = len(cells)
-    next_hops = array("h", [-1]) * (count * count)
-    distances = array("h", [-1]) * (count * count)
-    for goal in range(count):
-        base = goal * count
-        queue = deque([goal])
-        distances[base + goal] = 0
-        next_hops[base + goal] = goal
-        while queue:
-            current = queue.popleft()
-            distance = distances[base + current] + 1
-            for neighbor in neighbors[current]:
-                offset = base + neighbor
-                if distances[offset] != -1:
-                    continue
-                distances[offset] = distance
-                # BFS grows away from goal, so current is the next hop back.
-                next_hops[offset] = current
-                queue.append(neighbor)
+def _index(maze, cell: tuple[int, int]) -> int:
+    return cell[1] * maze.cols + cell[0]
 
-    table = cells, cell_index, next_hops, distances, count
-    setattr(maze, "_route_table", table)
+
+def _cell(maze, index: int) -> tuple[int, int]:
+    return index % maze.cols, index // maze.cols
+
+
+def _neighbor_table(maze) -> list[tuple[int, ...]]:
+    """Build O(cells) adjacency once; distance fields remain target-lazy."""
+    table = getattr(maze, "_neighbor_table", None)
+    if table is not None:
+        return table
+    table = []
+    for index in range(maze.cols * maze.rows):
+        x, y = _cell(maze, index)
+        neighbors = []
+        if not maze.is_wall(x, y):
+            for dx, dy in _CARDINALS:
+                nx, ny = x + dx, y + dy
+                if not maze.is_wall(nx, ny):
+                    neighbors.append(ny * maze.cols + nx)
+        table.append(tuple(neighbors))
+    setattr(maze, "_neighbor_table", table)
     return table
 
 
-def _route_data(
-        self_x: float, self_y: float,
-        opp_x: float, opp_y: float, maze,
+def _distance_field(maze, target: tuple[int, int]) -> list[int]:
+    """Return one BFS field and retain only a small LRU of target cells."""
+    cache = getattr(maze, "_route_field_cache", None)
+    if cache is None:
+        cache = OrderedDict()
+        setattr(maze, "_route_field_cache", cache)
+    if target in cache:
+        field = cache.pop(target)
+        cache[target] = field
+        return field
+
+    # Keep this pure Python.  The C ``array('h')`` path repeatedly triggered
+    # native access violations on the target Windows runtime.
+    distances = [-1] * (maze.cols * maze.rows)
+    target_index = _index(maze, target)
+    if not maze.is_wall(*target):
+        distances[target_index] = 0
+        # A plain list with a cursor avoids the high-frequency deque/popleft
+        # path that has produced both native faults and an impossible runtime
+        # type mutation on the target Windows Python build.
+        queue = [target_index]
+        cursor = 0
+        neighbors_by_index = _neighbor_table(maze)
+        while cursor < len(queue):
+            current = queue[cursor]
+            cursor += 1
+            next_distance = distances[current] + 1
+            for neighbor_index in neighbors_by_index[current]:
+                if distances[neighbor_index] >= 0:
+                    continue
+                distances[neighbor_index] = next_distance
+                queue.append(neighbor_index)
+    cache[target] = distances
+    while len(cache) > ROUTE_FIELD_CACHE_SIZE:
+        cache.popitem(last=False)
+    return distances
+
+
+def _next_cell_toward(
+        maze,
+        start: tuple[int, int],
+        field: list[int],
+        ) -> tuple[int, int]:
+    distance = field[_index(maze, start)]
+    if distance <= 0:
+        return start
+    best_index = None
+    best_key = None
+    for neighbor_index in _neighbor_table(maze)[_index(maze, start)]:
+        if field[neighbor_index] != distance - 1:
+            continue
+        neighbor_cell = _cell(maze, neighbor_index)
+        candidate_key = neighbor_cell[1], neighbor_cell[0]
+        if best_key is None or candidate_key < best_key:
+            best_index = neighbor_index
+            best_key = candidate_key
+    if best_index is None:
+        return start
+    return _cell(maze, best_index)
+
+
+def _waypoint_for_target(
+        self_x: float,
+        self_y: float,
+        target_x: float,
+        target_y: float,
+        maze,
         ) -> tuple[float, float, float]:
-    table = getattr(maze, "_route_table", None) or _build_route_table(maze)
-    cells, cell_index, next_hops, distances, count = table
-    sx, sy = maze.pixel_to_cell(int(self_x), int(self_y))
-    gx, gy = maze.pixel_to_cell(int(opp_x), int(opp_y))
-    start = cell_index[sy * maze.cols + sx]
-    goal = cell_index[gy * maze.cols + gx]
-    if start < 0 or goal < 0:
-        return opp_x - self_x, opp_y - self_y, math.hypot(
-            opp_x - self_x, opp_y - self_y,
+    start = maze.pixel_to_cell(int(self_x), int(self_y))
+    target = maze.pixel_to_cell(int(target_x), int(target_y))
+    if maze.is_wall(*start) or maze.is_wall(*target):
+        return (
+            target_x - self_x,
+            target_y - self_y,
+            math.hypot(target_x - self_x, target_y - self_y),
+        )
+    field = _distance_field(maze, target)
+    cell_distance = field[_index(maze, start)]
+    if cell_distance < 0:
+        return (
+            target_x - self_x,
+            target_y - self_y,
+            math.hypot(target_x - self_x, target_y - self_y),
         )
 
-    offset = goal * count + start
-    next_hop = next_hops[offset]
-    cell_distance = distances[offset]
-    if next_hop < 0:
-        return opp_x - self_x, opp_y - self_y, math.hypot(
-            opp_x - self_x, opp_y - self_y,
-        )
+    sx, sy = start
+    gx, gy = target
     start_center_x = sx * CELL + CELL / 2.0
     start_center_y = sy * CELL + CELL / 2.0
     goal_center_x = gx * CELL + CELL / 2.0
@@ -93,84 +133,134 @@ def _route_data(
     route_distance = (
         math.hypot(self_x - start_center_x, self_y - start_center_y)
         + cell_distance * CELL
-        + math.hypot(opp_x - goal_center_x, opp_y - goal_center_y)
+        + math.hypot(target_x - goal_center_x, target_y - goal_center_y)
     )
-
-    if start == goal:
-        target_x, target_y = opp_x, opp_y
+    if start == target:
+        waypoint_x, waypoint_y = target_x, target_y
     else:
-        nx, ny = cells[next_hop]
-        # At a turn, center on the current corridor axis before entering the
-        # next cell. Both role speeds divide CELL, so the center is reachable.
+        nx, ny = _next_cell_toward(maze, start, field)
         if nx != sx and abs(self_y - start_center_y) > 1e-6:
-            target_x, target_y = self_x, start_center_y
+            waypoint_x, waypoint_y = self_x, start_center_y
         elif ny != sy and abs(self_x - start_center_x) > 1e-6:
-            target_x, target_y = start_center_x, self_y
+            waypoint_x, waypoint_y = start_center_x, self_y
         else:
-            target_x = nx * CELL + CELL / 2.0
-            target_y = ny * CELL + CELL / 2.0
-    return target_x - self_x, target_y - self_y, route_distance
+            waypoint_x = nx * CELL + CELL / 2.0
+            waypoint_y = ny * CELL + CELL / 2.0
+    return waypoint_x - self_x, waypoint_y - self_y, route_distance
+
+
+def _escape_target(opp_x: float, opp_y: float, maze) -> tuple[int, int]:
+    opponent = maze.pixel_to_cell(int(opp_x), int(opp_y))
+    cache = getattr(maze, "_escape_target_cache", None)
+    if cache is None:
+        cache = OrderedDict()
+        setattr(maze, "_escape_target_cache", cache)
+    if opponent in cache:
+        target = cache.pop(opponent)
+        cache[opponent] = target
+        return target
+    field = _distance_field(maze, opponent)
+    target_index = -1
+    target_key = None
+    for index in range(len(field)):
+        distance = field[index]
+        if distance < 0:
+            continue
+        cell = _cell(maze, index)
+        candidate_key = distance, cell[1], cell[0]
+        if target_key is None or candidate_key > target_key:
+            target_index = index
+            target_key = candidate_key
+    if target_index < 0:
+        raise ValueError("opponent is not on a reachable maze cell")
+    target = _cell(maze, target_index)
+    cache[opponent] = target
+    while len(cache) > ROUTE_FIELD_CACHE_SIZE:
+        cache.popitem(last=False)
+    return target
+
+
+def route_waypoint(
+        self_x: float,
+        self_y: float,
+        opp_x: float,
+        opp_y: float,
+        maze,
+        *,
+        role: str = "chaser",
+        sensor_version: str = CURRENT_SENSOR_VERSION,
+        ) -> tuple[float, float, float]:
+    """Return a chase waypoint or a true escape waypoint for the runner."""
+    if role not in ("chaser", "runner"):
+        raise ValueError(f"unknown role: {role!r}")
+    opponent_distance = route_distance_pixels(
+        self_x, self_y, opp_x, opp_y, maze,
+    )
+    if role == "chaser" or sensor_version == LEGACY_SENSOR_VERSION:
+        dx, dy, _distance = _waypoint_for_target(
+            self_x, self_y, opp_x, opp_y, maze,
+        )
+        return dx, dy, opponent_distance
+
+    escape_cell = _escape_target(opp_x, opp_y, maze)
+    escape_x = escape_cell[0] * CELL + CELL / 2.0
+    escape_y = escape_cell[1] * CELL + CELL / 2.0
+    dx, dy, _escape_distance = _waypoint_for_target(
+        self_x, self_y, escape_x, escape_y, maze,
+    )
+    return dx, dy, opponent_distance
 
 
 def route_distance_pixels(
-        self_x: float, self_y: float,
-        opp_x: float, opp_y: float, maze,
+        self_x: float,
+        self_y: float,
+        opp_x: float,
+        opp_y: float,
+        maze,
         ) -> float:
-    """Return approximate shortest navigable distance between two actors."""
-    return _route_data(self_x, self_y, opp_x, opp_y, maze)[2]
+    """Approximate shortest navigable distance between two actor centers."""
+    return _waypoint_for_target(
+        self_x, self_y, opp_x, opp_y, maze,
+    )[2]
+
+
+def route_distance_scale(maze) -> float:
+    """A map-relative scale that avoids clipping ordinary long routes."""
+    return max(float(CELL), 2.0 * (maze.cols + maze.rows) * CELL)
 
 
 def cast_wall_ray(x: float, y: float, dx: float, dy: float, maze) -> float:
-    """从 (x,y) 沿单位方向 (dx,dy) 发射射线，返回到第一面墙的像素距离。
-
-    使用网格 DDA 只访问射线穿过的 cell；与逐像素采样相比，单条射线的循环
-    次数从最多 SENSOR_MAX_DIST 次降到约 SENSOR_MAX_DIST / CELL 次。
-    """
+    """Cast a grid DDA ray and return pixels to the first wall."""
     magnitude = math.hypot(dx, dy)
     if magnitude == 0.0:
         return SENSOR_MAX_DIST
     dx /= magnitude
     dy /= magnitude
-
     cx, cy = int(x // CELL), int(y // CELL)
     if maze.is_wall(cx, cy):
         return 0.0
 
     if dx > 0.0:
-        step_x = 1
-        next_x = (cx + 1) * CELL
-        t_max_x = (next_x - x) / dx
-        t_delta_x = CELL / dx
+        step_x, next_x = 1, (cx + 1) * CELL
+        t_max_x, t_delta_x = (next_x - x) / dx, CELL / dx
     elif dx < 0.0:
-        step_x = -1
-        next_x = cx * CELL
-        t_max_x = (next_x - x) / dx
-        t_delta_x = -CELL / dx
+        step_x, next_x = -1, cx * CELL
+        t_max_x, t_delta_x = (next_x - x) / dx, -CELL / dx
     else:
-        step_x = 0
-        t_max_x = math.inf
-        t_delta_x = math.inf
-
+        step_x, t_max_x, t_delta_x = 0, math.inf, math.inf
     if dy > 0.0:
-        step_y = 1
-        next_y = (cy + 1) * CELL
-        t_max_y = (next_y - y) / dy
-        t_delta_y = CELL / dy
+        step_y, next_y = 1, (cy + 1) * CELL
+        t_max_y, t_delta_y = (next_y - y) / dy, CELL / dy
     elif dy < 0.0:
-        step_y = -1
-        next_y = cy * CELL
-        t_max_y = (next_y - y) / dy
-        t_delta_y = -CELL / dy
+        step_y, next_y = -1, cy * CELL
+        t_max_y, t_delta_y = (next_y - y) / dy, -CELL / dy
     else:
-        step_y = 0
-        t_max_y = math.inf
-        t_delta_y = math.inf
+        step_y, t_max_y, t_delta_y = 0, math.inf, math.inf
 
     while True:
         distance = min(t_max_x, t_max_y)
         if distance > SENSOR_MAX_DIST:
             return SENSOR_MAX_DIST
-
         if t_max_x < t_max_y:
             cx += step_x
             t_max_x += t_delta_x
@@ -182,45 +272,36 @@ def cast_wall_ray(x: float, y: float, dx: float, dy: float, maze) -> float:
             cy += step_y
             t_max_x += t_delta_x
             t_max_y += t_delta_y
-
         if maze.is_wall(cx, cy):
             return distance
 
 
-def _wall_ray_observation(x: float, y: float, maze) -> tuple[float, ...]:
-    """返回当前位置的 8 路墙观测，并在 maze 实例上复用结果。"""
-    cache = getattr(maze, "_sensor_ray_cache", None)
-    if cache is None:
-        cache = {}
-        setattr(maze, "_sensor_ray_cache", cache)
-
-    key = (x, y)
-    rays = cache.get(key)
-    if rays is None:
-        if len(cache) >= SENSOR_RAY_CACHE_SIZE:
-            cache.clear()
-        rays = tuple(
-            min(cast_wall_ray(x, y, dx, dy, maze) / SENSOR_MAX_DIST, 1.0)
-            for dx, dy in RAY_DIRS
-        )
-        cache[key] = rays
-    return rays
-
-
-def observe(self_x: float, self_y: float,
-            opp_x: float, opp_y: float, maze) -> list[float]:
-    """返回 3 维可行 waypoint 观测。"""
-    # —— 下一可行 waypoint 与最短可通行距离 ——
-    waypoint_dx, waypoint_dy, route_distance = _route_data(
-        self_x, self_y, opp_x, opp_y, maze,
+def observe(
+        self_x: float,
+        self_y: float,
+        opp_x: float,
+        opp_y: float,
+        maze,
+        *,
+        role: str = "chaser",
+        sensor_version: str = CURRENT_SENSOR_VERSION,
+        ) -> list[float]:
+    waypoint_dx, waypoint_dy, route_distance = route_waypoint(
+        self_x,
+        self_y,
+        opp_x,
+        opp_y,
+        maze,
+        role=role,
+        sensor_version=sensor_version,
     )
     return [
         max(-1.0, min(waypoint_dx / CELL, 1.0)),
         max(-1.0, min(waypoint_dy / CELL, 1.0)),
-        min(route_distance / OPPONENT_MAX_DIST, 1.0),
+        min(route_distance / route_distance_scale(maze), 1.0),
     ]
 
 
 def input_size() -> int:
-    """NEAT 网络输入维度，需与 observe() 输出长度一致。"""
-    return 3
+    # route dx, route dy, normalized distance, then U/D/L/R legality bits
+    return 7

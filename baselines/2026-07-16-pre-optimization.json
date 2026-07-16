@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-07-16T20:05:00+08:00",
+  "git_commit": "37ccf83dadb12fd8e63ab27a9ee1a08fe2a0f900",
+  "branch": "things2",
+  "python": "3.12.1",
+  "dependencies": {
+    "neat-python": "2.0.0",
+    "pygame-ce": "2.5.7",
+    "pytest": "9.1.1"
+  },
+  "training_state": {
+    "version": 5,
+    "seed": 20260714,
+    "next_generation": 60,
+    "neat_config_path": "F:\\东西\\智能体\\项目\\ai小玩意2\\config\\neat_config.txt"
+  },
+  "selection_metadata": {
+    "validation_seed": 20260714,
+    "maze_count": 12,
+    "evaluated_generations": 60,
+    "chaser_generation": 18,
+    "runner_generation": 16
+  },
+  "sha256": {
+    "config/neat_config.txt": "873adcaba5a637227eca1e12f82290a431fa0dd71adf818bab3d8e13157eb3ce",
+    "src/sensors.py": "e5192075a335cf65827d9134b4e7312b14b2c71c3322bb02514e252d5f475fe0",
+    "src/performance_eval.py": "8172ef71d5b39bbbd9e230fe73bb78b66d68ff3909d7b3b30caffbb583ab658d1",
+    "checkpoints/chaser_final.pkl": "7774f443964c4018d831326c28cdabfad397e39b2a29b21389f866e6df45e9d9",
+    "checkpoints/runner_final.pkl": "d230fb477527c59fa04a40d11c93fac807fc40c94d4d22636d76f5cd971f3b6f",
+    "checkpoints/chaser_best.pkl": "a4be6b82dd2394b2dddfb000ac425529defa72dcd2f4bb70a2df895a44ae4810",
+    "checkpoints/runner_best.pkl": "1d00c2cc21477ccba9cf3a4652d82c2064a9255938469e91a4c90bb5a831ef87",
+    "checkpoints/mazes.pkl": "f541ab5ce6540e0fc3e51b9193d84a88446d533acb461b90970d1e58187c77ae",
+    "checkpoints/training_state.pkl": "1139b08699c82cbd49cb78b684e71f514a583d4b821b1a1f06471b0302e89f61"
+  },
+  "evaluation": {
+    "seed": 20260716,
+    "maze_count": 4,
+    "limitation": "The legacy all-pairs route table crashes with a Windows access violation at 8, 12, and 48 mazes, so only the largest reproducible pre-change sample is recorded here. The preserved checkpoint hashes allow re-evaluation on the new isolated test suite after the route-cache fix.",
+    "final": {
+      "ai_self_play": {"games": 4, "capture_rate": 0.0, "mean_frames": 900.0, "closest_distance": 200.0, "final_distance": 314.6},
+      "chaser_vs_stationary": {"games": 4, "capture_rate": 0.75, "mean_frames": 607.5, "closest_distance": 64.5, "final_distance": 155.6},
+      "chaser_vs_random": {"games": 4, "capture_rate": 0.5, "mean_frames": 749.5, "closest_distance": 109.8, "final_distance": 220.2},
+      "route_greedy_vs_runner": {"games": 4, "capture_rate": 1.0, "mean_frames": 427.0, "closest_distance": 10.0, "final_distance": 10.0},
+      "route_greedy_vs_stationary": {"games": 4, "capture_rate": 1.0, "mean_frames": 510.0, "closest_distance": 10.0, "final_distance": 10.0}
+    },
+    "best": {
+      "ai_self_play": {"games": 4, "capture_rate": 0.0, "mean_frames": 900.0, "closest_distance": 231.2, "final_distance": 403.1},
+      "chaser_vs_stationary": {"games": 4, "capture_rate": 0.75, "mean_frames": 607.5, "closest_distance": 64.5, "final_distance": 155.6},
+      "chaser_vs_random": {"games": 4, "capture_rate": 0.5, "mean_frames": 776.5, "closest_distance": 93.6, "final_distance": 228.6},
+      "route_greedy_vs_runner": {"games": 4, "capture_rate": 0.0, "mean_frames": 900.0, "closest_distance": 231.2, "final_distance": 340.1},
+      "route_greedy_vs_stationary": {"games": 4, "capture_rate": 1.0, "mean_frames": 510.0, "closest_distance": 10.0, "final_distance": 10.0}
+    }
+  },
+  "baseline_failures": [
+    "Root pytest collection fails with PermissionError on legacy pytest-cache-files-* directories.",
+    "Evaluation at 8, 12, and 48 mazes terminates in src/sensors.py::_build_route_table with a Windows access violation.",
+    "The shared checkpoints directory mixes training_state next_generation=60 with gen0..gen119 artifacts from multiple runs."
+  ]
+}

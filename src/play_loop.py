@@ -15,6 +15,7 @@ from src.checkpoint_io import (
     CKPT,
     load_checkpoints,
     load_neat_config,
+    load_run_checkpoints,
 )
 from src.game_env import GameEnv
 from src.controller import controller_from_genome
@@ -33,12 +34,21 @@ def _load_neat_config():
     return load_neat_config()
 
 
-def _load_checkpoints(use_best: bool = False) -> tuple:
+def _load_checkpoints(
+        use_best: bool = False,
+        run_root=None,
+        ) -> tuple:
     """返回 (maze, chaser_genome, runner_genome)。
 
     默认严格加载 *_final.pkl；play/watch 传 use_best=True 时，只有双角色
     best 都存在才一起使用，避免混用不同选择状态。
     """
+    if run_root is not None:
+        mazes, chaser, runner, _manifest = load_run_checkpoints(
+            run_root,
+            use_selected=use_best,
+        )
+        return mazes[0], chaser, runner
     return load_checkpoints(use_best=use_best, ckpt_dir=CKPT)
 
 
@@ -56,12 +66,15 @@ def _human_action(pressed_keys, keydown_events=()) -> int:
     return 0
 
 
-def play(human_role: str = "chaser") -> None:
+def play(human_role: str = "chaser", run_root=None) -> None:
     """human_role: 'chaser' | 'runner' —— 人扮演谁，AI 扮演对方。"""
     if human_role not in ("chaser", "runner"):
         raise ValueError(f"human_role 必须是 'chaser' 或 'runner'，收到 {human_role!r}")
 
-    maze, chaser_genome, runner_genome = _load_checkpoints(use_best=True)
+    maze, chaser_genome, runner_genome = _load_checkpoints(
+        use_best=True,
+        run_root=run_root,
+    )
     cfg = _load_neat_config()
     ai_role = "runner" if human_role == "chaser" else "chaser"
     ai_genome = runner_genome if ai_role == "runner" else chaser_genome
@@ -83,11 +96,23 @@ def play(human_role: str = "chaser") -> None:
             human_action = _human_action(keys, events)
 
             if human_role == "chaser":
-                ai_action = ai_ctrl.act(env.sense(ai_role))
-                res = env.step(human_action, ai_action)
+                decision = ai_ctrl.decide(
+                    env.sense(ai_role), env.legal_actions(ai_role),
+                )
+                res = env.step(
+                    human_action,
+                    decision.action,
+                    runner_attempted_wall=decision.attempted_wall,
+                )
             else:
-                ai_action = ai_ctrl.act(env.sense(ai_role))
-                res = env.step(ai_action, human_action)
+                decision = ai_ctrl.decide(
+                    env.sense(ai_role), env.legal_actions(ai_role),
+                )
+                res = env.step(
+                    decision.action,
+                    human_action,
+                    chaser_attempted_wall=decision.attempted_wall,
+                )
 
             caption = f"你={human_role}  AI={ai_role}"
             renderer.draw(env, {"caption": caption})

@@ -30,3 +30,9 @@ class Square:
         # 再尝试 y（贴墙滑行就靠这步独立判断）
         if not self._collides(self.x, self.y + dy, maze):
             self.y += dy
+
+    def can_move(self, dx: float, dy: float, maze) -> bool:
+        """Return whether this cardinal displacement changes position."""
+        can_x = dx != 0.0 and not self._collides(self.x + dx, self.y, maze)
+        can_y = dy != 0.0 and not self._collides(self.x, self.y + dy, maze)
+        return can_x or can_y or (dx == 0.0 and dy == 0.0)

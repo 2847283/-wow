@@ -10,13 +10,13 @@
 复现契约：play/watch 读 mazes.pkl，保证对战用的迷宫与训练一致。
 """
 import os
-import pickle
 
 import neat
 
 from config.game_config import NUM_MAZES, GLOBAL_RNG, NEAT_CONFIG_PATH
 from src.maze import make_maze_set
 from src.neat_evaluator import SelfPlayEvaluator
+from src.checkpoint_io import atomic_pickle_dump
 
 # checkpoints/ 目录（项目根下），与 main.py 的运行目录解耦
 CKPT = os.path.join(os.path.dirname(__file__), "..", "checkpoints")
@@ -33,8 +33,7 @@ def _save_champion(genomes, path: str) -> None:
     if not evaluated:
         raise ValueError("没有已评估 genome，无法保存 champion")
     best = max(evaluated, key=lambda genome: genome.fitness)
-    with open(path, "wb") as f:
-        pickle.dump(best, f)
+    atomic_pickle_dump(best, path)
 
 
 def _next_generation(pop: neat.Population, cfg: neat.Config) -> neat.Population:
@@ -75,7 +74,7 @@ def run(generations: int = 100,
 
     cfg = neat.Config(
         neat.DefaultGenome, neat.DefaultReproduction,
-        neat.DefaultSpeciesSet, neat.DefaultStagnation, neat_config_path,
+        neat.DefaultSpeciesSet, neat.DefaultStagnation, str(neat_config_path),
     )
 
     ckpt = _ensure_ckpt_dir()
@@ -84,9 +83,7 @@ def run(generations: int = 100,
     maze_seed = GLOBAL_RNG.random()
     mazes = make_maze_set(NUM_MAZES, seed=maze_seed)
     mazes_path = os.path.join(ckpt, "mazes.pkl")
-    with open(mazes_path, "wb") as f:
-        # 存 dict，便于未来扩展（加版本号/seed），向后兼容旧读法也可
-        pickle.dump({"mazes": mazes, "seed": seed}, f)
+    atomic_pickle_dump({"mazes": mazes, "seed": seed}, mazes_path)
     print(f"[train] 生成 {len(mazes)} 个迷宫，已存 {mazes_path}")
 
     # —— 双种群 + 评估器 ——

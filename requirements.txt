@@ -1,4 +1,2 @@
-pygame-ce>=2.5.0
+pygame-ce==2.5.7
 neat-python==2.0.0
-numpy>=1.26
-pytest>=8.0
