@@ -9,6 +9,7 @@ public sealed class DirectIpSession
     private sealed class SessionState
     {
         public readonly int id;
+        public readonly bool isHost;
         public readonly object sendSync = new object();
         public TcpListener listener;
         public TcpClient client;
@@ -17,14 +18,19 @@ public sealed class DirectIpSession
         public Thread thread;
         public bool running = true;
         public bool connected;
+        public bool terminal;
+        public bool autoPongForQa = true;
         public int nextPingId = 1;
         public int pendingPingId;
         public long pendingPingTicks;
         public DateTime nextPingUtc;
+        public DateTime connectedUtc;
+        public DateTime lastValidReceiveUtc;
 
-        public SessionState(int id)
+        public SessionState(int id, bool isHost)
         {
             this.id = id;
+            this.isHost = isHost;
         }
     }
 
@@ -32,23 +38,32 @@ public sealed class DirectIpSession
     private readonly NetworkDiagnostics diagnostics = new NetworkDiagnostics();
     private readonly TimeSpan pingInterval;
     private readonly TimeSpan pingRetryInterval;
+    private readonly TimeSpan disconnectTimeout;
     private SessionState currentSession;
     private int nextSessionId = 1;
     private string latestSnapshot = "";
     private string status = "未连接";
     private GameInput remoteInput;
+    private DirectIpConnectionPhase phase = DirectIpConnectionPhase.Idle;
 
     public DirectIpSession()
-        : this(1.0f, 2.5f)
+        : this(1.0f, 2.5f, 6.0f)
     {
     }
 
     public DirectIpSession(float pingIntervalSeconds, float pingRetrySeconds)
+        : this(pingIntervalSeconds, pingRetrySeconds, 6.0f)
+    {
+    }
+
+    public DirectIpSession(float pingIntervalSeconds, float pingRetrySeconds, float disconnectTimeoutSeconds)
     {
         float normalizedInterval = Math.Max(0.1f, pingIntervalSeconds);
         float normalizedRetry = Math.Max(normalizedInterval + 0.1f, pingRetrySeconds);
+        float normalizedTimeout = Math.Max(normalizedRetry + 0.1f, disconnectTimeoutSeconds);
         pingInterval = TimeSpan.FromSeconds(normalizedInterval);
         pingRetryInterval = TimeSpan.FromSeconds(normalizedRetry);
+        disconnectTimeout = TimeSpan.FromSeconds(normalizedTimeout);
     }
 
     public NetworkDiagnostics Diagnostics
@@ -63,6 +78,17 @@ public sealed class DirectIpSession
             lock (sync)
             {
                 return status;
+            }
+        }
+    }
+
+    public DirectIpConnectionPhase Phase
+    {
+        get
+        {
+            lock (sync)
+            {
+                return phase;
             }
         }
     }
@@ -101,13 +127,13 @@ public sealed class DirectIpSession
 
     private void Host(IPAddress bindAddress, int port, string statusAddress)
     {
-        SessionState session = BeginSession("等待连接 " + statusAddress + ":" + port);
+        SessionState session = BeginSession("等待连接 " + statusAddress + ":" + port, true);
         StartWorker(session, delegate { RunHost(session, bindAddress, port); });
     }
 
     public void Join(string ip, int port)
     {
-        SessionState session = BeginSession("连接中 " + ip + ":" + port);
+        SessionState session = BeginSession("连接中 " + ip + ":" + port, false);
         StartWorker(session, delegate { RunClient(session, ip, port); });
     }
 
@@ -120,6 +146,7 @@ public sealed class DirectIpSession
             currentSession = null;
             if (previous != null)
             {
+                previous.terminal = true;
                 previous.running = false;
                 previous.connected = false;
             }
@@ -127,6 +154,7 @@ public sealed class DirectIpSession
             latestSnapshot = "";
             remoteInput = new GameInput();
             status = "未连接";
+            phase = DirectIpConnectionPhase.Idle;
             diagnostics.Reset();
         }
 
@@ -135,7 +163,7 @@ public sealed class DirectIpSession
 
     public void SeedConnectedDiagnosticsForQa(string qaStatus)
     {
-        SessionState session = BeginSession(string.IsNullOrEmpty(qaStatus) ? "QA 已连接" : qaStatus);
+        SessionState session = BeginSession(string.IsNullOrEmpty(qaStatus) ? "QA 已连接" : qaStatus, true);
         lock (sync)
         {
             if (!ReferenceEquals(currentSession, session))
@@ -143,7 +171,11 @@ public sealed class DirectIpSession
                 return;
             }
 
+            DateTime now = DateTime.UtcNow;
             session.connected = true;
+            session.connectedUtc = now;
+            session.lastValidReceiveUtc = now;
+            phase = DirectIpConnectionPhase.Connected;
             diagnostics.MarkConnected();
             diagnostics.MarkSent(NetworkPacketKind.Snapshot);
             diagnostics.MarkSent(NetworkPacketKind.Snapshot);
@@ -156,21 +188,23 @@ public sealed class DirectIpSession
 
     public void SendInput(GameInput input)
     {
-        SessionState session = GetConnectedSession();
-        SendLine(session, "I|" + input.Encode(), NetworkPacketKind.Input);
+        SendLine(GetConnectedSession(), "I|" + input.Encode(), NetworkPacketKind.Input, true);
     }
 
     public void SendSnapshot(GameSnapshot snapshot)
     {
-        SessionState session = GetConnectedSession();
-        SendLine(session, "S|" + snapshot.Encode(), NetworkPacketKind.Snapshot);
+        if (snapshot != null)
+        {
+            SendLine(GetConnectedSession(), "S|" + snapshot.Encode(), NetworkPacketKind.Snapshot, true);
+        }
     }
 
     public void Tick()
     {
         SessionState session;
-        int pingId;
-        long pingTicks;
+        int pingId = 0;
+        long pingTicks = 0;
+        bool timedOut = false;
         DateTime now = DateTime.UtcNow;
         lock (sync)
         {
@@ -180,26 +214,41 @@ public sealed class DirectIpSession
                 return;
             }
 
-            if (session.nextPingUtc == DateTime.MinValue)
+            timedOut = FireChampionNetworkHealth.HasTimedOut(
+                session.connectedUtc,
+                session.lastValidReceiveUtc,
+                now,
+                disconnectTimeout);
+            if (!timedOut)
             {
-                session.nextPingUtc = now;
-            }
+                if (session.nextPingUtc == DateTime.MinValue)
+                {
+                    session.nextPingUtc = now;
+                }
 
-            bool pendingExpired = session.pendingPingId != 0
-                && new DateTime(session.pendingPingTicks, DateTimeKind.Utc) + pingRetryInterval <= now;
-            if (now < session.nextPingUtc || (session.pendingPingId != 0 && !pendingExpired))
-            {
-                return;
+                bool pendingExpired = session.pendingPingId != 0
+                    && new DateTime(session.pendingPingTicks, DateTimeKind.Utc) + pingRetryInterval <= now;
+                if (now >= session.nextPingUtc && (session.pendingPingId == 0 || pendingExpired))
+                {
+                    pingId = session.nextPingId++;
+                    pingTicks = now.Ticks;
+                    session.pendingPingId = pingId;
+                    session.pendingPingTicks = pingTicks;
+                    session.nextPingUtc = now + pingInterval;
+                }
             }
-
-            pingId = session.nextPingId++;
-            pingTicks = now.Ticks;
-            session.pendingPingId = pingId;
-            session.pendingPingTicks = pingTicks;
-            session.nextPingUtc = now + pingInterval;
         }
 
-        SendLine(session, "P|" + pingId + "|" + pingTicks, NetworkPacketKind.Ping);
+        if (timedOut)
+        {
+            TryEndSession(session, FireChampionNetworkHealth.TimeoutStatus(disconnectTimeout));
+            return;
+        }
+
+        if (pingId != 0)
+        {
+            SendLine(session, "P|" + pingId + "|" + pingTicks, NetworkPacketKind.Ping, true);
+        }
     }
 
     public bool TryGetSnapshot(out GameSnapshot snapshot)
@@ -212,19 +261,37 @@ public sealed class DirectIpSession
             latestSnapshot = "";
         }
 
-        return !string.IsNullOrEmpty(packet) && GameSnapshot.TryDecode(packet, out snapshot);
+        return !string.IsNullOrEmpty(packet)
+            && FireChampionNetworkProtocol.TryDecodeSnapshot(packet, out snapshot);
     }
 
-    private SessionState BeginSession(string initialStatus)
+    internal void SendRawLineForQa(string line)
+    {
+        SendLine(GetConnectedSession(), line ?? "", NetworkPacketKind.Input, false);
+    }
+
+    internal void SetAutoPongForQa(bool enabled)
+    {
+        lock (sync)
+        {
+            if (currentSession != null && currentSession.running)
+            {
+                currentSession.autoPongForQa = enabled;
+            }
+        }
+    }
+
+    private SessionState BeginSession(string initialStatus, bool isHost)
     {
         Stop();
         lock (sync)
         {
-            SessionState session = new SessionState(nextSessionId++);
+            SessionState session = new SessionState(nextSessionId++, isHost);
             currentSession = session;
             latestSnapshot = "";
             remoteInput = new GameInput();
             status = initialStatus;
+            phase = DirectIpConnectionPhase.Waiting;
             diagnostics.Reset();
             return session;
         }
@@ -249,7 +316,7 @@ public sealed class DirectIpSession
 
     private void RunHost(SessionState session, IPAddress bindAddress, int port)
     {
-        string finalStatus = "连接断开，可返回菜单重连";
+        string finalStatus = "对端已断开，可返回菜单重连。";
         try
         {
             TcpListener nextListener = new TcpListener(bindAddress, port);
@@ -268,22 +335,22 @@ public sealed class DirectIpSession
             }
 
             AttachStreams(session);
-            MarkConnected(session, "已连接客机");
+            MarkConnected(session, "已连接客户端");
             ReadLoop(session);
         }
         catch (Exception e)
         {
-            finalStatus = "主机错误: " + e.Message;
+            finalStatus = BuildFailureStatus(session, "主机错误", e);
         }
         finally
         {
-            FinishSession(session, finalStatus);
+            TryEndSession(session, finalStatus);
         }
     }
 
     private void RunClient(SessionState session, string ip, int port)
     {
-        string finalStatus = "连接断开，可返回菜单重连";
+        string finalStatus = "对端已断开，可返回菜单重连。";
         try
         {
             TcpClient nextClient = new TcpClient();
@@ -300,11 +367,11 @@ public sealed class DirectIpSession
         }
         catch (Exception e)
         {
-            finalStatus = "连接失败: " + e.Message;
+            finalStatus = BuildFailureStatus(session, "连接失败", e);
         }
         finally
         {
-            FinishSession(session, finalStatus);
+            TryEndSession(session, finalStatus);
         }
     }
 
@@ -312,7 +379,7 @@ public sealed class DirectIpSession
     {
         lock (sync)
         {
-            if (!ReferenceEquals(currentSession, session) || !session.running)
+            if (!IsCurrentAndRunningWithoutLock(session))
             {
                 return false;
             }
@@ -326,7 +393,7 @@ public sealed class DirectIpSession
     {
         lock (sync)
         {
-            if (!ReferenceEquals(currentSession, session) || !session.running)
+            if (!IsCurrentAndRunningWithoutLock(session))
             {
                 return false;
             }
@@ -339,16 +406,17 @@ public sealed class DirectIpSession
     private void AttachStreams(SessionState session)
     {
         TcpClient activeClient = session.client;
+        int timeoutMs = Math.Max(250, Math.Min(30000, (int)Math.Ceiling(disconnectTimeout.TotalMilliseconds)));
         activeClient.NoDelay = true;
-        activeClient.ReceiveTimeout = 30000;
-        activeClient.SendTimeout = 30000;
+        activeClient.ReceiveTimeout = Math.Max(1000, Math.Min(30000, timeoutMs + 1000));
+        activeClient.SendTimeout = timeoutMs;
         NetworkStream stream = activeClient.GetStream();
         StreamReader nextReader = new StreamReader(stream);
         StreamWriter nextWriter = new StreamWriter(stream) { AutoFlush = true };
 
         lock (sync)
         {
-            if (!ReferenceEquals(currentSession, session) || !session.running)
+            if (!IsCurrentAndRunningWithoutLock(session))
             {
                 nextReader.Dispose();
                 nextWriter.Dispose();
@@ -364,12 +432,16 @@ public sealed class DirectIpSession
     {
         lock (sync)
         {
-            if (!ReferenceEquals(currentSession, session) || !session.running)
+            if (!IsCurrentAndRunningWithoutLock(session))
             {
                 return;
             }
 
+            DateTime now = DateTime.UtcNow;
             session.connected = true;
+            session.connectedUtc = now;
+            session.lastValidReceiveUtc = now;
+            phase = DirectIpConnectionPhase.Connected;
             status = connectedStatus;
             diagnostics.MarkConnected();
         }
@@ -385,9 +457,19 @@ public sealed class DirectIpSession
                 return;
             }
 
-            string line = activeReader.ReadLine();
-            if (line == null)
+            string line;
+            FireChampionBoundedLineStatus readStatus = FireChampionBoundedLineReader.ReadLine(
+                activeReader,
+                FireChampionNetworkProtocol.MaximumPacketCharacters,
+                out line);
+            if (readStatus == FireChampionBoundedLineStatus.EndOfStream)
             {
+                return;
+            }
+
+            if (readStatus == FireChampionBoundedLineStatus.TooLong)
+            {
+                MarkMalformed(session);
                 return;
             }
 
@@ -397,37 +479,86 @@ public sealed class DirectIpSession
 
     private void ProcessLine(SessionState session, string line)
     {
+        if (string.IsNullOrEmpty(line) || FireChampionNetworkProtocol.IsOversized(line))
+        {
+            MarkMalformed(session);
+            return;
+        }
+
         if (line.StartsWith("I|", StringComparison.Ordinal))
         {
+            if (!session.isHost)
+            {
+                MarkMalformed(session);
+                return;
+            }
+
+            GameInput input;
+            if (!FireChampionNetworkProtocol.TryDecodeInput(line.Substring(2), out input))
+            {
+                MarkMalformed(session);
+                return;
+            }
+
             lock (sync)
             {
                 if (!IsCurrentAndRunningWithoutLock(session)) return;
-                remoteInput = GameInput.Decode(line.Substring(2));
-                diagnostics.MarkReceived(NetworkPacketKind.Input);
+                remoteInput = input;
+                MarkValidReceivedWithoutLock(session, NetworkPacketKind.Input);
             }
         }
         else if (line.StartsWith("S|", StringComparison.Ordinal))
         {
+            if (session.isHost)
+            {
+                MarkMalformed(session);
+                return;
+            }
+
+            string payload = line.Substring(2);
+            GameSnapshot ignored;
+            if (!FireChampionNetworkProtocol.TryDecodeSnapshot(payload, out ignored))
+            {
+                MarkMalformed(session);
+                return;
+            }
+
             lock (sync)
             {
                 if (!IsCurrentAndRunningWithoutLock(session)) return;
-                latestSnapshot = line.Substring(2);
-                diagnostics.MarkReceived(NetworkPacketKind.Snapshot);
+                latestSnapshot = payload;
+                MarkValidReceivedWithoutLock(session, NetworkPacketKind.Snapshot);
             }
         }
         else if (line.StartsWith("P|", StringComparison.Ordinal))
         {
-            if (MarkReceived(session, NetworkPacketKind.Ping))
+            string payload = line.Substring(2);
+            int pingId;
+            long sentTicks;
+            if (!FireChampionNetworkProtocol.TryDecodePing(payload, out pingId, out sentTicks))
             {
-                SendPong(session, line.Substring(2));
+                MarkMalformed(session);
+                return;
+            }
+
+            if (MarkReceived(session, NetworkPacketKind.Ping) && ShouldAutoPong(session))
+            {
+                SendLine(session, "O|" + pingId + "|" + sentTicks, NetworkPacketKind.Pong, true);
             }
         }
         else if (line.StartsWith("O|", StringComparison.Ordinal))
         {
-            if (MarkReceived(session, NetworkPacketKind.Pong))
+            int pingId;
+            long sentTicks;
+            if (!FireChampionNetworkProtocol.TryDecodePing(line.Substring(2), out pingId, out sentTicks)
+                || !TryAcceptPong(session, pingId, sentTicks))
             {
-                MarkPong(session, line.Substring(2));
+                MarkMalformed(session);
             }
+        }
+        else
+        {
+            MarkMalformed(session);
         }
     }
 
@@ -441,7 +572,7 @@ public sealed class DirectIpSession
         }
     }
 
-    private void SendLine(SessionState session, string line, NetworkPacketKind kind)
+    private void SendLine(SessionState session, string line, NetworkPacketKind kind, bool countDiagnostics)
     {
         if (session == null)
         {
@@ -471,17 +602,20 @@ public sealed class DirectIpSession
                 activeWriter.WriteLine(line);
             }
 
-            lock (sync)
+            if (countDiagnostics)
             {
-                if (IsCurrentAndRunningWithoutLock(session))
+                lock (sync)
                 {
-                    diagnostics.MarkSent(kind);
+                    if (IsCurrentAndRunningWithoutLock(session))
+                    {
+                        diagnostics.MarkSent(kind);
+                    }
                 }
             }
         }
         catch (Exception e)
         {
-            SetStatusIfCurrent(session, "发送失败: " + e.Message);
+            TryEndSession(session, "发送失败，对端连接已中断：" + e.Message);
         }
     }
 
@@ -494,74 +628,89 @@ public sealed class DirectIpSession
                 return false;
             }
 
-            diagnostics.MarkReceived(kind);
+            MarkValidReceivedWithoutLock(session, kind);
             return true;
         }
     }
 
-    private void SendPong(SessionState session, string pingPayload)
+    private void MarkValidReceivedWithoutLock(SessionState session, NetworkPacketKind kind)
     {
-        if (!string.IsNullOrEmpty(pingPayload))
+        session.lastValidReceiveUtc = DateTime.UtcNow;
+        diagnostics.MarkReceived(kind);
+    }
+
+    private void MarkMalformed(SessionState session)
+    {
+        lock (sync)
         {
-            SendLine(session, "O|" + pingPayload, NetworkPacketKind.Pong);
+            if (IsCurrentAndRunningWithoutLock(session))
+            {
+                diagnostics.MarkMalformed();
+            }
         }
     }
 
-    private void MarkPong(SessionState session, string payload)
+    private bool ShouldAutoPong(SessionState session)
     {
-        string[] parts = payload.Split('|');
-        int pingId;
-        long sentTicks;
-        if (parts.Length < 2
-            || !int.TryParse(parts[0], out pingId)
-            || !long.TryParse(parts[1], out sentTicks))
+        lock (sync)
         {
-            return;
+            return IsCurrentAndRunningWithoutLock(session) && session.autoPongForQa;
         }
+    }
 
+    private bool TryAcceptPong(SessionState session, int pingId, long sentTicks)
+    {
         DateTime now = DateTime.UtcNow;
         lock (sync)
         {
-            if (!IsCurrentAndRunningWithoutLock(session))
+            if (!IsCurrentAndRunningWithoutLock(session)
+                || session.pendingPingId == 0
+                || pingId != session.pendingPingId
+                || sentTicks != session.pendingPingTicks)
             {
-                return;
+                return false;
             }
 
-            if (session.pendingPingId != 0 && pingId == session.pendingPingId)
-            {
-                session.pendingPingId = 0;
-                session.pendingPingTicks = 0;
-            }
-
+            session.pendingPingId = 0;
+            session.pendingPingTicks = 0;
+            MarkValidReceivedWithoutLock(session, NetworkPacketKind.Pong);
             double milliseconds = new TimeSpan(Math.Max(0, now.Ticks - sentTicks)).TotalMilliseconds;
             diagnostics.MarkRoundTrip(milliseconds);
+            return true;
         }
     }
 
-    private void SetStatusIfCurrent(SessionState session, string nextStatus)
+    private string BuildFailureStatus(SessionState session, string prefix, Exception exception)
     {
         lock (sync)
         {
-            if (ReferenceEquals(currentSession, session))
+            if (ReferenceEquals(currentSession, session) && session.connected)
             {
-                status = nextStatus;
+                return "连接中断：" + exception.Message;
             }
         }
+
+        return prefix + "：" + exception.Message;
     }
 
-    private void FinishSession(SessionState session, string finalStatus)
+    private bool TryEndSession(SessionState session, string finalStatus)
     {
         lock (sync)
         {
+            if (!ReferenceEquals(currentSession, session) || session.terminal)
+            {
+                return false;
+            }
+
+            session.terminal = true;
             session.running = false;
             session.connected = false;
-            if (ReferenceEquals(currentSession, session))
-            {
-                status = finalStatus;
-            }
+            phase = DirectIpConnectionPhase.Disconnected;
+            status = string.IsNullOrEmpty(finalStatus) ? "联机连接已中断。" : finalStatus;
         }
 
         CloseTransport(session);
+        return true;
     }
 
     private bool IsCurrentAndRunning(SessionState session)
@@ -574,7 +723,7 @@ public sealed class DirectIpSession
 
     private bool IsCurrentAndRunningWithoutLock(SessionState session)
     {
-        return ReferenceEquals(currentSession, session) && session.running;
+        return ReferenceEquals(currentSession, session) && session.running && !session.terminal;
     }
 
     private static void CloseTransport(SessionState session)

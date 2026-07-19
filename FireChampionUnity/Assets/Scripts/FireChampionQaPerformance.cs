@@ -105,12 +105,6 @@ public static class FireChampionQaPerformance
         }
 
         string outputPath = config.outputPath;
-        string directory = Path.GetDirectoryName(outputPath);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
         float targetDuration = Mathf.Clamp(config.durationSeconds, 1.0f, 600.0f);
         float targetWarmup = Mathf.Clamp(config.warmupSeconds, 0.0f, 30.0f);
         double warmupElapsed = 0.0;
@@ -122,6 +116,7 @@ public static class FireChampionQaPerformance
         }
 
         FireChampionFrameTimeMetrics metrics = new FireChampionFrameTimeMetrics();
+        FireChampionProfilerRecorderSet profilerRecorders = new FireChampionProfilerRecorderSet();
         double allocatedMemoryStartMb = ToMegabytes(Profiler.GetTotalAllocatedMemoryLong());
         double gcMemoryStartMb = ToMegabytes(GC.GetTotalMemory(false));
         double measuredDuration = 0.0;
@@ -136,7 +131,11 @@ public static class FireChampionQaPerformance
 
             measuredDuration += deltaTime;
             metrics.Observe(deltaTime, Application.isFocused);
+            profilerRecorders.Observe();
         }
+
+        FireChampionProfilerRecorderSnapshot profilerSnapshot = profilerRecorders.Snapshot();
+        profilerRecorders.Dispose();
 
         FireChampionQaPerformanceResult result = new FireChampionQaPerformanceResult
         {
@@ -152,14 +151,17 @@ public static class FireChampionQaPerformance
             screenHeight = Screen.height,
             targetFrameRate = Application.targetFrameRate,
             vSyncCount = QualitySettings.vSyncCount,
+            profilerRecorders = profilerSnapshot,
             graphicsDevice = SystemInfo.graphicsDeviceType.ToString(),
             fullScreenMode = Screen.fullScreenMode.ToString(),
             unityVersion = Application.unityVersion,
             platform = Application.platform.ToString()
         };
         result.FinalizeAssessment();
-        File.WriteAllText(outputPath, result.BuildReport(), Encoding.UTF8);
-        Debug.Log("Fire Champion QA performance report written: " + outputPath + " (passed=" + result.passed + ")");
+        if (FireChampionQaReportWriter.TryWriteAllText("performance", outputPath, result.BuildReport()))
+        {
+            Debug.Log("Fire Champion QA performance report written: " + outputPath + " (passed=" + result.passed + ")");
+        }
 
         if (config.quitAfterReport)
         {

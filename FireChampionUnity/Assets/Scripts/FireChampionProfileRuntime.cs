@@ -15,7 +15,7 @@ public static class FireChampionProfileRuntime
         int tournamentRoundCount,
         int habitRecentWindowSamples = FireChampionShotHabitMemory.FallbackWindowSamples)
     {
-        ProfileData normalized = profile ?? new ProfileData();
+        ProfileData normalized = FireChampionProfileSemantics.NormalizeLoaded(profile);
 
         if (normalized.p1 == null)
         {

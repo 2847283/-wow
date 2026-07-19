@@ -1,40 +1,58 @@
-Fire Champion latest verified build - 2026-07-12 15:20 Asia/Shanghai
+Fire Champion latest verified build - 2026-07-19 19:33 Asia/Shanghai
 
-Unity project:
-F:\东西\智能体\项目\ai小玩意\FireChampionUnity
+Project:
+- Unity project: FireChampionUnity
+- Unity editor: F:/Unity/Editor/Unity.exe
+- Unzipped verified player: outputs/FireChampionWindows/FireChampion.exe
 
 Latest verified deliverables:
-- Windows player zip: F:\东西\智能体\项目\ai小玩意\outputs\FireChampion-Windows-20260712-152002.zip
-- Unity source zip: F:\东西\智能体\项目\ai小玩意\outputs\FireChampion-UnityProject-20260712-152002.zip
-- Unzipped player: F:\东西\智能体\项目\ai小玩意\outputs\FireChampionWindows\FireChampion.exe
-
-Current recent-shot habit pass:
-- Profile lifetime high/flat/smash totals remain intact for historical records.
-- AI adaptation ratios now use a compact configurable window containing the latest 36 supported shots.
-- Legacy count-only profiles migrate proportionally into the recent window without changing lifetime totals.
-- Recent history is sanitized to H/F/S, capped at 256, saved through atomic primary/backup persistence, and cleared with the existing AI-memory reset.
-- AI reliable-sample and adaptation-banner gates use recent rather than lifetime sample counts.
-
-Verification evidence:
-- Unity validator: F:\东西\智能体\项目\ai小玩意\outputs\unity-recent-habit-window-validator-20260712.log
-  Result: profile migration/window/reset, atomic persistence, recent-history save/recovery, AI controller/simulation, network loopback, resources/rules/renderers, and full project validation passed.
-- Windows build: F:\东西\智能体\项目\ai小玩意\outputs\unity-recent-habit-window-build-20260712.log
-  Result: project validation passed; Build Finished, Result: Success; Windows build result: Succeeded.
-- Built Player persistence: F:\东西\智能体\项目\ai小玩意\outputs\FireChampion_recent_habit_profile_report_20260712.txt
-  Result: passed=true, recentHabitHistoryMatches=true, backupCreated=true, corruptionRecoverySucceeded=true, primaryRepairSucceeded=true, directoryOutsideLocalLow=true, tempDirectoryCleaned=true.
-- Built Player 60-second stability: F:\东西\智能体\项目\ai小玩意\outputs\FireChampion_stability_60s_20260712-recent-habit.txt
-  Result: passed=true, 60.009 seconds, 3575 frames, 2413 activity events, 11 score events, longest rally 10, finite state, no long stall, finalScreen=Summary.
-- Foreground visible performance: F:\东西\智能体\项目\ai小玩意\outputs\FireChampion_performance_visible_30s_20260712-recent-habit-r2.txt
-  Result: passed=true, sampleEligible=true, budgetPassed=true, focusRatio=1, 59.799 average FPS, P95=16.75 ms, P99=17 ms, 0.104 MB allocated-memory growth, Direct3D11, 1280x720 windowed.
+- Windows player zip: outputs/FireChampion-Windows-20260719-193311.zip
+- Unity source zip: outputs/FireChampion-UnityProject-20260719-193311.zip
 
 Package integrity:
-- Windows SHA256: 485630D92F84D6255272B15974A25FA40CBD929EE86738324C785CC7D4F3B4BF
-- Unity source SHA256: 38B80247A4B2BC820DD4B7E2BAF826D6A096F714B525F522B168E4CB141127B9
-- Windows zip: 162 entries; contains FireChampion.exe and Assembly-CSharp.dll; excludes FireChampionRecords.
-- Source zip: 246 entries; contains FireChampionShotHabitMemory.cs, atomic profile support, role-aware AI, implementation plans, README, and gap audit; excludes Library and FireChampionRecords.
+- Windows zip SHA256: D6A03BB47A1CB73D6EB6450A65853EB6E6B400FD71F358358A28D073109AAC6A
+- Windows zip size: 44,048,960 bytes
+- Windows zip contents: 146 non-empty files, 122,289,774 unpacked bytes
+- Source zip SHA256: 117775955584D7733D3ECA2CCC86EF44047C93028159D7C0E7B3DC0FD2803C01
+- Source zip size: 14,181,102 bytes
+- Source zip contents: 315 non-empty files, 16,409,068 unpacked bytes
+- Final Player manifest SHA256: 18AA17BF53DC41D3EEDF40AF8BC2FFAB948DF95AE607BAC395699862BC70C163
+- FireChampion.exe SHA256: FE5E81292DF0F6591DCEEC172141B6F0F22D7CBB853DE83786B725E1BC68BEEE
+- Windows package includes FireChampion.exe and FireChampion_Data/Managed/Assembly-CSharp.dll.
+- Source package includes QA modules, the two-Player runner, approved character masters and animation sheets, plans, provenance, README, and gap audit.
+- Packages exclude Unity caches/build directories, .git, temporary files, and FireChampionRecords.
 
-Remaining acceptance risks:
-- The 36-shot window needs hands-on tuning and does not yet model landing zone, left/right placement, or drop-shot preference.
-- Hands-on movement/hit timing/role matchup tuning is still required.
-- Real two-machine LAN/public-network behavior remains unverified.
-- Multi-hour soak, final authored animation spritesheets, final UI/font skin, and polished audio mix remain pending.
+Final verification evidence:
+- Unity validation: outputs/unity-final-audit-validator-20260719-r1.log
+  Result: complete project validation passed; process exit code 0.
+- Windows build: outputs/unity-final-audit-build-20260719-r1.log
+  Result: validation passed; Build Finished, Result: Success; Windows build succeeded; process exit code 0.
+- Settings and recovery: outputs/fire_champion_final_settings_20260719-r1.txt
+  Result: passed; save/load, legacy migration, backup/corruption recovery, primary repair, F-drive storage, profile isolation, and cleanup passed.
+- Local PVP: outputs/fire_champion_final_local_pvp_20260719-r1.txt
+  Result: passed; both players moved, jumped, served, used skills and distinct shots; production scoring reached 7:0 / 1:0; profile unchanged.
+- Mode flows: outputs/fire_champion_final_mode_flow_20260719-r1.txt
+  Result: passed; full tutorial, practice target flow/history commit, and all three tournament rounds/champion cleanup passed.
+- Visible performance: outputs/fire_champion_final_profiler_20260719-r1.txt
+  Result: passed; 1,800 focused D3D11 frames over 30.008 seconds, 59.983 average FPS, P95 16.75 ms, P99 17 ms, worst 17.749 ms, zero long/severe frames, and official main-thread/memory ProfilerRecorder evidence.
+- Two-Player direct IP: outputs/fire_champion_two_player_aggregate_final-20260719-r1.txt
+  Result: passed; independent host/client processes exchanged 45 input packets and 19 snapshots, synchronized at 7:0 / 1:0, recorded RTT, detected disconnect, rejected no valid production packet, preserved profiles, and exited cleanly.
+- 60-second stability: outputs/fire_champion_final_stability_60s_20260719-r1.txt
+  Result: passed; 3,600 frames, 1,301 activity events, 9 scores, Summary reached, maximum inactivity 0.167 seconds.
+- Final three-hour soak: outputs/fire_champion_continuous_soak_final_3h_20260719-r1.txt
+  Result: passed; 10,802.79 seconds, 464 completed matches, 463/463 restarts, 650,258 frames, role/court masks 15/15/7, maximum active stall 1.017 seconds, 1,792 bytes peak allocation growth, finite/bounded state, unchanged profile files, and restored in-memory profile.
+- Log/process review: zero fatal-marker matches in the final validator/build/Player log set and no Unity, FireChampion, or UnityCrashHandler64 process remained.
+- Standard git diff --check returned exit code 0; only configured LF-to-CRLF conversion warnings were emitted.
+
+Current verified feature state:
+- Four approved 2D character identities and normalized 4x4 animation sheets are integrated for CORE, DASH, HEAVY, and TRICK.
+- Role descriptions, passive/skill differences, stat bars, cosmetic-only variants, three courts, tutorial, practice, tournament, local PVP, quick AI, and direct-IP play remain enabled.
+- AI habit memory includes high, flat, smash, and drop history; learned counter selection is backward compatible with old profiles.
+- Gameplay tuning is resource-driven through Assets/Resources/FireChampion/Data/fire_champion_balance.json.
+- Direct-IP transport uses bounded packets, host/client packet-direction enforcement, terminal snapshots, Ping/Pong diagnostics, reconnect coverage, and a repeatable two-process acceptance runner.
+- Player profiles, settings, records, badges, practice history, and AI habits stay on the F drive next to the Player rather than under C:/Users/.../LocalLow.
+
+Remaining acceptance boundaries:
+- Two-human hands-on feel, shared-keyboard ergonomics, role matchup balance, rally pacing, and subjective animation/audio/VFX polish still require manual play sessions.
+- Two physical PCs, Windows firewall prompts, router/NAT/public-network routing, packet loss/jitter, suspend/resume, and long disconnect timing remain environmental tests.
+- Physical power-loss recovery and full Editor Profiler timeline capture remain outside automated evidence.

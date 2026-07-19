@@ -13,7 +13,7 @@ public sealed class PracticeDrillState
     public float LastTargetMiss { get; private set; }
     public float LastLandingX { get; private set; }
 
-    public void Reset(float courtHalfWidth)
+    public void Reset(float courtHalfWidth, BalancePracticeTuning tuning)
     {
         Hits = 0;
         Attempts = 0;
@@ -23,15 +23,18 @@ public sealed class PracticeDrillState
         LastTargetHit = false;
         LastTargetMiss = 0.0f;
         LastLandingX = 0.0f;
-        RandomizeTarget(courtHalfWidth);
+        RandomizeTarget(courtHalfWidth, tuning);
     }
 
-    public void RandomizeTarget(float courtHalfWidth)
+    public void RandomizeTarget(float courtHalfWidth, BalancePracticeTuning tuning)
     {
-        TargetX = UnityEngine.Random.Range(2.0f, courtHalfWidth - 1.0f);
+        BalancePracticeTuning safe = tuning ?? new BalancePracticeTuning();
+        TargetRadius = safe.targetRadius;
+        float maximum = Mathf.Max(safe.targetMinX, courtHalfWidth - safe.targetBackMargin);
+        TargetX = UnityEngine.Random.Range(safe.targetMinX, maximum);
     }
 
-    public bool TryEvaluateLanding(float shuttleX, Side lastHitter, float courtHalfWidth)
+    public bool TryEvaluateLanding(float shuttleX, Side lastHitter, float courtHalfWidth, BalancePracticeTuning tuning)
     {
         if (lastHitter != Side.Left)
         {
@@ -47,7 +50,7 @@ public sealed class PracticeDrillState
             Hits++;
             Streak++;
             BestStreak = Mathf.Max(BestStreak, Streak);
-            RandomizeTarget(courtHalfWidth);
+            RandomizeTarget(courtHalfWidth, tuning);
             LastTargetHit = true;
             LastFeedback = "落点命中！连续 " + Streak + "，新目标已刷新";
         }

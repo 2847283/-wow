@@ -26,13 +26,35 @@ public static class FireChampionInputMapper
 
     public static GameInput Read(KeyBinding binding)
     {
+        return BuildInput(
+            Input.GetKey(binding.left),
+            Input.GetKey(binding.right),
+            Input.GetKey(binding.up),
+            Input.GetKey(binding.down),
+            Input.GetKeyDown(binding.up),
+            Input.GetKeyDown(binding.swing),
+            Input.GetKeyDown(binding.skill),
+            Input.GetKey(binding.skill));
+    }
+
+    public static GameInput BuildInput(
+        bool leftHeld,
+        bool rightHeld,
+        bool upHeld,
+        bool downHeld,
+        bool jumpPressed,
+        bool swingPressed,
+        bool skillPressed,
+        bool skillHeld)
+    {
         GameInput input = new GameInput();
-        input.horizontal = (Input.GetKey(binding.right) ? 1 : 0) - (Input.GetKey(binding.left) ? 1 : 0);
-        input.vertical = (Input.GetKey(binding.up) ? 1 : 0) - (Input.GetKey(binding.down) ? 1 : 0);
-        input.jumpPressed = Input.GetKeyDown(binding.up);
-        input.swingPressed = Input.GetKeyDown(binding.swing);
-        input.skillPressed = Input.GetKeyDown(binding.skill);
-        input.skillHeld = Input.GetKey(binding.skill);
+        input.horizontal = (rightHeld ? 1 : 0) - (leftHeld ? 1 : 0);
+        input.vertical = (upHeld ? 1 : 0) - (downHeld ? 1 : 0);
+        input.jumpPressed = jumpPressed;
+        input.swingPressed = swingPressed;
+        input.skillPressed = skillPressed;
+        input.skillHeld = skillHeld;
+        input.dropIntent = downHeld && swingPressed;
         return input;
     }
 

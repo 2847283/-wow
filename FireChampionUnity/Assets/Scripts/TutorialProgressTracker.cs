@@ -9,7 +9,7 @@ public struct TutorialProgressResult
 
 public sealed class TutorialProgressTracker
 {
-    private const float StuckHintDelaySeconds = 7.5f;
+    private float stuckHintDelaySeconds = 7.5f;
 
     public int Step { get; private set; }
     public int LeftHits { get; private set; }
@@ -24,6 +24,16 @@ public sealed class TutorialProgressTracker
     public bool IsComplete
     {
         get { return Step >= TutorialCoachData.StepCount; }
+    }
+
+    public void Configure(float requestedStuckHintDelaySeconds)
+    {
+        if (!float.IsNaN(requestedStuckHintDelaySeconds)
+            && !float.IsInfinity(requestedStuckHintDelaySeconds)
+            && requestedStuckHintDelaySeconds > 0.0f)
+        {
+            stuckHintDelaySeconds = requestedStuckHintDelaySeconds;
+        }
     }
 
     public TutorialCoachStep CurrentStep
@@ -59,7 +69,7 @@ public sealed class TutorialProgressTracker
     public void MarkFailure(string reason)
     {
         FailureReason = string.IsNullOrEmpty(reason) ? "回合中断" : reason;
-        StepTimer = StuckHintDelaySeconds;
+        StepTimer = stuckHintDelaySeconds;
     }
 
     public void ClearTransientHints()
@@ -84,7 +94,7 @@ public sealed class TutorialProgressTracker
         }
         else
         {
-            RecoveryHint = StepTimer >= StuckHintDelaySeconds ? step.stuckHint : "";
+            RecoveryHint = StepTimer >= stuckHintDelaySeconds ? step.stuckHint : "";
         }
     }
 

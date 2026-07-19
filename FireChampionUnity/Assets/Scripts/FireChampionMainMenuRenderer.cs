@@ -34,6 +34,8 @@ public struct FireChampionMainMenuContext
     public CharacterConfig[] roster;
     public CourtConfig[] courts;
     public CosmeticConfig[] cosmetics;
+    public BalanceUiThemeTuning uiTheme;
+    public bool highContrast;
     public bool showAbilitiesInPvp;
     public bool showCourtRulesInPvp;
     public bool confirmTournamentRestart;
@@ -53,7 +55,6 @@ public struct FireChampionMainMenuResult
 public static class FireChampionMainMenuRenderer
 {
     private static readonly Color MainPanel = new Color(0.03f, 0.035f, 0.04f, 0.94f);
-    private static readonly Color InfoPanel = new Color(0.94f, 0.94f, 0.9f, 0.92f);
 
     public static FireChampionMainMenuResult Draw(FireChampionMainMenuContext context)
     {
@@ -149,6 +150,10 @@ public static class FireChampionMainMenuRenderer
         result.scroll = GUILayout.BeginScrollView(result.scroll, false, true, GUIStyle.none, GUI.skin.verticalScrollbar);
         GUILayout.Space(10);
 
+        GUILayout.Label("<b>开始比赛</b>");
+        DrawModeButtons(profile, context.confirmTournamentRestart, ref result);
+        GUILayout.Space(12);
+
         GUILayout.Label("<b>角色与球场</b>");
         if (GUILayout.Button("P1 角色: " + CharacterButtonText(SelectedCharacter(context.roster, profile.selectedLeftCharacter))))
         {
@@ -189,9 +194,6 @@ public static class FireChampionMainMenuRenderer
 
         result.showAbilitiesInPvp = GUILayout.Toggle(result.showAbilitiesInPvp, "PVP 启用角色能力");
         result.showCourtRulesInPvp = GUILayout.Toggle(result.showCourtRulesInPvp, "PVP 启用场地扰动");
-        GUILayout.Space(12);
-
-        DrawModeButtons(profile, context.confirmTournamentRestart, ref result);
         GUILayout.Space(8);
         GUILayout.Label(ArchiveLine(context.dataDirectory));
         GUILayout.Label(ArchiveStatusLine(context.lastStatus));
@@ -309,11 +311,16 @@ public static class FireChampionMainMenuRenderer
             context.layout.infoPanel.y,
             context.layout.infoPanel.width,
             context.layout.infoPanel.height,
-            InfoPanel);
+            FireChampionGuiTheme.InfoPanelColor(context.uiTheme, context.highContrast));
+        CharacterConfig selected = SelectedCharacter(context.roster, profile.selectedLeftCharacter);
+        Color borderColor = selected == null
+            ? FireChampionGuiTheme.AccentPrimaryColor(context.uiTheme)
+            : selected.accent;
+        FireChampionGuiDrawing.DrawRectOutline(context.pixel, context.layout.infoPanel, 2.0f, borderColor);
 
         GUILayout.BeginArea(context.layout.infoContent);
-        Color previousColor = GUI.color;
-        GUI.color = Color.black;
+        Color previousContentColor = GUI.contentColor;
+        GUI.contentColor = FireChampionGuiTheme.InfoTextColor(context.uiTheme, context.highContrast);
         result.infoScroll = GUILayout.BeginScrollView(result.infoScroll, false, true);
         GUILayout.Label("<b>角色说明</b>");
         if (context.roster != null)
@@ -330,8 +337,8 @@ public static class FireChampionMainMenuRenderer
 
         GUILayout.Space(8);
         GUILayout.Label("<b>默认键位</b>");
-        GUILayout.Label("P1: A/D 移动 · W 跳 · S 下压 · F 挥拍 · G 技能");
-        GUILayout.Label("P2: ←/→ 移动 · ↑ 跳 · ↓ 下压 · K 挥拍 · L 技能");
+        GUILayout.Label("P1: A/D 移动 · W 跳 · S 短吊/扣杀 · F 挥拍 · G 技能");
+        GUILayout.Label("P2: ←/→ 移动 · ↑ 跳 · ↓ 短吊/扣杀 · K 挥拍 · L 技能");
         GUILayout.Space(8);
         GUILayout.Label("<b>规则</b>");
         GUILayout.Label("7 分制，领先 2 分获胜，11 分封顶。界外/触网/落地判分。");
@@ -348,7 +355,7 @@ public static class FireChampionMainMenuRenderer
         GUILayout.Label("练习: " + profile.practiceSessions + " 段 · 落点 " + profile.PracticeTargetAccuracyPercent().ToString("0") + "% · 甜区 " + profile.PracticeSweetSpotRatePercent().ToString("0") + "%");
         GUILayout.Label("练习最佳: 落点连中 " + profile.practiceBestTargetStreak + " · 稳定连击 " + profile.practiceBestCleanStreak);
         GUILayout.EndScrollView();
-        GUI.color = previousColor;
+        GUI.contentColor = previousContentColor;
         GUILayout.EndArea();
     }
 

@@ -51,9 +51,8 @@ public static class FireChampionTutorialPanelRenderer
         DrawInputHints(context.inputState);
         GUILayout.Space(6);
         GUILayout.Label("目标: 移动、发球、击球、扣杀、技能，掌握后可直接进入快速比赛。");
-        FireChampionTutorialPanelAction action = DrawActionButtons();
         GUILayout.EndArea();
-        return action;
+        return DrawActionButtons(context.layout.tutorialActions);
     }
 
     public static string HeaderText(TutorialProgressTracker progress)
@@ -97,9 +96,10 @@ public static class FireChampionTutorialPanelRenderer
         return "<b>" + key + "</b>\n<size=12>" + label + "</size>";
     }
 
-    private static FireChampionTutorialPanelAction DrawActionButtons()
+    private static FireChampionTutorialPanelAction DrawActionButtons(Rect area)
     {
         FireChampionTutorialPanelAction action = FireChampionTutorialPanelAction.None;
+        GUILayout.BeginArea(area);
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("重置教程"))
         {
@@ -115,6 +115,7 @@ public static class FireChampionTutorialPanelRenderer
         }
 
         GUILayout.EndHorizontal();
+        GUILayout.EndArea();
         return action;
     }
 
@@ -123,7 +124,7 @@ public static class FireChampionTutorialPanelRenderer
         GUILayout.BeginHorizontal();
         DrawKeyChip("A/D", inputState.moving, "移动");
         DrawKeyChip("W", inputState.jumping, "跳跃/挑高");
-        DrawKeyChip("S", inputState.pressingDown, "下压");
+        DrawKeyChip("S", inputState.pressingDown, "短吊/扣杀");
         DrawKeyChip("F", inputState.swinging, "挥拍");
         DrawKeyChip("G", inputState.usingSkill, "技能");
         GUILayout.EndHorizontal();

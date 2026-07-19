@@ -9,6 +9,8 @@ public sealed class FireChampionAiSimulationReport
     public int swingDecisions;
     public int jumpDecisions;
     public int tacticalDropDecisions;
+    public int smashHabitCounterDecisions;
+    public int dropHabitCounterDecisions;
     public int skillDecisions;
     public int skillHoldDecisions;
     public int adaptationBannerDecisions;
@@ -33,6 +35,8 @@ public sealed class FireChampionAiSimulationReport
             + ", swing=" + swingDecisions
             + ", jump=" + jumpDecisions
             + ", tacticalDrop=" + tacticalDropDecisions
+            + ", smashHabitCounter=" + smashHabitCounterDecisions
+            + ", dropHabitCounter=" + dropHabitCounterDecisions
             + ", skill=" + skillDecisions
             + ", skillHold=" + skillHoldDecisions
             + ", adaptation=" + adaptationBannerDecisions
@@ -90,6 +94,7 @@ public static class FireChampionAiSimulation
                     RunHighThreatScenario(report, balance, tuning, rules, roster[roleIndex], roleIndex, courts[courtIndex]);
                     RunSkillReadyScenario(report, balance, tuning, rules, roster[roleIndex], roleIndex, courts[courtIndex]);
                     RunAdaptationScenario(report, balance, tuning, rules, roster[roleIndex], roleIndex, courts[courtIndex]);
+                    RunDropHabitCounterScenario(report, balance, tuning, rules, roster[roleIndex], roleIndex, courts[courtIndex]);
                     RunRallyHealthScenario(report, balance, tuning, rules, roster, roleIndex, courts[courtIndex], courtIndex);
                 }
             }
@@ -185,9 +190,40 @@ public static class FireChampionAiSimulation
         };
         FireChampionAiDecision decision = RunScenario(report, balance, tuning, rules, character, roleIndex, court, shuttle, CreateHabitProfile(tuning), 1.0f, 0.0f, 0.0f);
         CountDecision(report, decision);
+        if (decision.showAdaptationBanner && decision.adaptationBannerText == FireChampionAiHabitCounter.SmashBanner)
+        {
+            report.smashHabitCounterDecisions++;
+        }
+    }
+
+    private static void RunDropHabitCounterScenario(FireChampionAiSimulationReport report, FireChampionBalanceConfig balance, BalanceAi tuning, RulesetConfig rules, CharacterConfig character, int roleIndex, CourtConfig court)
+    {
+        ShuttleState shuttle = new ShuttleState
+        {
+            position = new Vector2(-4.0f, 1.0f),
+            velocity = new Vector2(-1.0f, 0.0f),
+            spin = 0.0f
+        };
+        float emptyTarget;
+        RunScenario(report, balance, tuning, rules, character, roleIndex, court, shuttle, new ProfileData(), 1.0f, 0.0f, 1.0f, out emptyTarget);
+        float dropTarget;
+        FireChampionAiDecision decision = RunScenario(report, balance, tuning, rules, character, roleIndex, court, shuttle, CreateDropHabitProfile(tuning), 1.0f, 0.0f, 0.0f, out dropTarget);
+        CountDecision(report, decision);
+        if (dropTarget < emptyTarget - tuning.dropCounterOffset * 0.9f
+            && decision.showAdaptationBanner
+            && decision.adaptationBannerText == FireChampionAiHabitCounter.DropBanner)
+        {
+            report.dropHabitCounterDecisions++;
+        }
     }
 
     private static FireChampionAiDecision RunScenario(FireChampionAiSimulationReport report, FireChampionBalanceConfig balance, BalanceAi tuning, RulesetConfig rules, CharacterConfig character, int roleIndex, CourtConfig court, ShuttleState shuttle, ProfileData profile, float deltaTime, float energy, float bannerTimer)
+    {
+        float ignoredTarget;
+        return RunScenario(report, balance, tuning, rules, character, roleIndex, court, shuttle, profile, deltaTime, energy, bannerTimer, out ignoredTarget);
+    }
+
+    private static FireChampionAiDecision RunScenario(FireChampionAiSimulationReport report, FireChampionBalanceConfig balance, BalanceAi tuning, RulesetConfig rules, CharacterConfig character, int roleIndex, CourtConfig court, ShuttleState shuttle, ProfileData profile, float deltaTime, float energy, float bannerTimer, out float targetX)
     {
         PlayerActor ai = new PlayerActor(Side.Right, roleIndex, AiStartX);
         ai.isAi = true;
@@ -213,6 +249,7 @@ public static class FireChampionAiSimulation
         context.deltaTime = deltaTime;
 
         FireChampionAiDecision decision = FireChampionAiController.BuildInput(ai, opponent, context);
+        targetX = ai.aiTargetX;
         report.scenarioCount++;
         float backLimit = balance.gameplay.court.courtHalfWidth - tuning.clampBackMargin + 0.001f;
         if (ai.aiTargetX < tuning.clampInner - 0.001f || ai.aiTargetX > backLimit)
@@ -453,6 +490,18 @@ public static class FireChampionAiSimulation
         for (int i = 0; i < samples; i++)
         {
             profile.RecordHumanShot(true, ShotType.Smash);
+        }
+
+        return profile;
+    }
+
+    private static ProfileData CreateDropHabitProfile(BalanceAi tuning)
+    {
+        ProfileData profile = new ProfileData();
+        int samples = Mathf.Max(tuning.habitMinimumSamples, tuning.adaptationBannerSampleThreshold) + 2;
+        for (int i = 0; i < samples; i++)
+        {
+            profile.RecordHumanShot(true, ShotType.Drop, tuning.habitRecentWindowSamples);
         }
 
         return profile;

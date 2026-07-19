@@ -40,6 +40,11 @@ public static class FireChampionProjectValidator
         ValidateProfilePersistence(errors);
         ValidateSettingsSaveReloadQa(errors);
         ValidateAutoMatchStabilityQa(errors);
+        ValidateContinuousMatchSoakQa(errors);
+        ValidateLocalPvpFlowQa(errors);
+        ValidateModeFlowQa(errors);
+        ValidateNetworkPlayerFlowQa(errors);
+        ValidatePlayerShotInput(errors);
         ValidateAiController(errors);
         ValidateAiSimulation(errors);
         FireChampionBalanceConfig vfxBalance = FireChampionBalanceConfig.Load();
@@ -59,6 +64,7 @@ public static class FireChampionProjectValidator
         ValidateHudRenderer(errors);
         ValidateTutorialProgress(errors);
         ValidateMatchFlow(errors);
+        ValidateNetworkResiliencePolicy(errors);
         ValidateNetworkLoopback(errors);
 
         if (errors.Count > 0)
@@ -141,6 +147,15 @@ public static class FireChampionProjectValidator
             FireChampionQaLaunch.ParseRoleIndex(new[] { FireChampionQaLaunch.LeftRoleArgumentName, "unknown" }, FireChampionQaLaunch.LeftRoleArgumentName) == -1,
             "QA role check failed: unknown role argument should be ignored.");
         Require(errors,
+            FireChampionQaLaunch.ParseAnimationState(new[] { FireChampionQaLaunch.AnimationStateArgumentName, "airborne" }) == FireChampionQaAnimationState.Airborne,
+            "QA animation-state check failed: airborne argument did not parse.");
+        Require(errors,
+            FireChampionQaLaunch.ParseAnimationState(new[] { "-firechampion-qa-animation-state=swing" }) == FireChampionQaAnimationState.Swing,
+            "QA animation-state check failed: inline swing argument did not parse.");
+        Require(errors,
+            FireChampionQaLaunch.ParseAnimationState(new[] { FireChampionQaLaunch.AnimationStateArgumentName, "unknown" }) == FireChampionQaAnimationState.Default,
+            "QA animation-state check failed: unknown argument should use default.");
+        Require(errors,
             FireChampionQaLaunch.ParseTutorialStepIndex(new[] { FireChampionQaLaunch.TutorialStepArgumentName, "5" }) == 4,
             "QA tutorial-step check failed: numeric step should parse as one-based.");
         Require(errors,
@@ -204,6 +219,11 @@ public static class FireChampionProjectValidator
         Require(errors,
             performance.quitAfterReport,
             "QA performance check failed: exit-after-perf flag did not parse.");
+        string reportWriteFailure;
+        Require(errors,
+            !FireChampionQaReportWriter.TryWriteAllText("", "fixture", out reportWriteFailure)
+                && !string.IsNullOrWhiteSpace(reportWriteFailure),
+            "QA report writer check failed: invalid paths must fail without throwing and return a reason.");
 
         FireChampionSettingsSaveReloadQaConfig settingsSave = FireChampionSettingsSaveReloadQa.Parse(new[] { FireChampionSettingsSaveReloadQa.ReportArgumentName, "settings-save.txt", FireChampionSettingsSaveReloadQa.QuitAfterReportArgumentName });
         Require(errors,
@@ -223,6 +243,85 @@ public static class FireChampionProjectValidator
         Require(errors,
             stability.quitAfterReport,
             "QA stability check failed: exit-after-stability flag did not parse.");
+
+        FireChampionContinuousMatchSoakQaConfig soak = FireChampionContinuousMatchSoakQa.Parse(new[]
+        {
+            FireChampionContinuousMatchSoakQa.ReportArgumentName,
+            "soak.txt",
+            FireChampionContinuousMatchSoakQa.DurationArgumentName,
+            "10800",
+            FireChampionContinuousMatchSoakQa.MinimumMatchesArgumentName,
+            "12",
+            FireChampionContinuousMatchSoakQa.QuitAfterReportArgumentName
+        });
+        Require(errors,
+            soak.IsRequested && soak.reportPath.EndsWith("soak.txt", StringComparison.OrdinalIgnoreCase),
+            "Continuous soak QA check failed: report path argument did not parse.");
+        Require(errors,
+            Mathf.Abs(soak.durationSeconds - 10800.0f) < 0.001f,
+            "Continuous soak QA check failed: multi-hour duration should not clamp to ten minutes.");
+        Require(errors,
+            soak.minimumMatches == 12,
+            "Continuous soak QA check failed: minimum match count did not parse.");
+        Require(errors,
+            soak.quitAfterReport,
+            "Continuous soak QA check failed: exit-after-soak flag did not parse.");
+
+        FireChampionLocalPvpFlowQaConfig localPvp = FireChampionLocalPvpFlowQa.Parse(new[]
+        {
+            FireChampionLocalPvpFlowQa.ReportArgumentName,
+            "local-pvp-flow.txt",
+            FireChampionLocalPvpFlowQa.QuitAfterReportArgumentName
+        });
+        Require(errors,
+            localPvp.IsRequested && localPvp.reportPath.EndsWith("local-pvp-flow.txt", StringComparison.OrdinalIgnoreCase),
+            "Local PVP flow QA check failed: report path argument did not parse.");
+        Require(errors,
+            localPvp.quitAfterReport,
+            "Local PVP flow QA check failed: exit-after-local-pvp flag did not parse.");
+
+        FireChampionModeFlowQaConfig modeFlow = FireChampionModeFlowQa.Parse(new[]
+        {
+            FireChampionModeFlowQa.ReportArgumentName,
+            "mode-flow.txt",
+            FireChampionModeFlowQa.ScopeArgumentName,
+            "tournament",
+            FireChampionModeFlowQa.QuitAfterReportArgumentName
+        });
+        Require(errors,
+            modeFlow.IsRequested
+                && modeFlow.reportPath.EndsWith("mode-flow.txt", StringComparison.OrdinalIgnoreCase)
+                && modeFlow.scope == FireChampionModeFlowScope.Tournament,
+            "Mode flow QA check failed: report/scope arguments did not parse.");
+        Require(errors,
+            modeFlow.quitAfterReport,
+            "Mode flow QA check failed: exit-after-mode-flow flag did not parse.");
+
+        FireChampionNetworkPlayerFlowQaConfig networkPlayer = FireChampionNetworkPlayerFlowQa.Parse(new[]
+        {
+            FireChampionNetworkPlayerFlowQa.RoleArgumentName,
+            "client",
+            FireChampionNetworkPlayerFlowQa.ReportArgumentName,
+            "F:/FireChampionRecords/network-client.txt",
+            FireChampionNetworkPlayerFlowQa.AddressArgumentName,
+            "127.0.0.1",
+            FireChampionNetworkPlayerFlowQa.PortArgumentName,
+            "28746",
+            FireChampionNetworkPlayerFlowQa.TimeoutArgumentName,
+            "25",
+            FireChampionNetworkPlayerFlowQa.QuitAfterReportArgumentName
+        });
+        Require(errors,
+            networkPlayer.IsRequested
+                && networkPlayer.role == FireChampionNetworkPlayerQaRole.Client
+                && networkPlayer.reportPath.EndsWith("network-client.txt", StringComparison.OrdinalIgnoreCase)
+                && networkPlayer.address == "127.0.0.1"
+                && networkPlayer.port == 28746
+                && Math.Abs(networkPlayer.timeoutSeconds - 25.0f) < 0.001f,
+            "Network Player flow QA check failed: role/report/address/port/timeout arguments did not parse.");
+        Require(errors,
+            networkPlayer.quitAfterReport,
+            "Network Player flow QA check failed: exit-after-network-player flag did not parse.");
     }
 
     private static void ValidatePerformanceMetrics(List<string> errors)
@@ -251,6 +350,8 @@ public static class FireChampionProjectValidator
         eligibleResult.FinalizeAssessment();
         Require(errors, eligibleResult.passed, "Performance metrics check failed: healthy focused sample should pass.");
         Require(errors, eligibleResult.BuildReport().Contains("p95FrameMs=16"), "Performance metrics check failed: report should include P95.");
+        Require(errors, eligibleResult.BuildReport().Contains("profilerRecorderEvidence=true"), "Performance metrics check failed: report should expose official recorder evidence.");
+        Require(errors, eligibleResult.BuildReport().Contains("profilerGcAllocatedInFrameValid=false"), "Performance metrics check failed: optional unavailable GC allocation counters should be explicit.");
 
         FireChampionQaPerformanceResult ineligibleResult = CreatePerformanceResultForValidation(unfocused);
         ineligibleResult.FinalizeAssessment();
@@ -271,10 +372,57 @@ public static class FireChampionProjectValidator
             screenHeight = 720,
             targetFrameRate = 60,
             vSyncCount = 1,
+            profilerRecorders = CreateProfilerRecorderFixture(),
             graphicsDevice = "Direct3D11",
             fullScreenMode = "Windowed",
             unityVersion = Application.unityVersion,
             platform = "WindowsPlayer"
+        };
+    }
+
+    private static FireChampionProfilerRecorderSnapshot CreateProfilerRecorderFixture()
+    {
+        const int samples = 60;
+        const double mainThreadNanoseconds = 16000000.0;
+        const double gcUsedBytes = 64.0 * 1024.0 * 1024.0;
+        const double totalUsedBytes = 128.0 * 1024.0 * 1024.0;
+        return new FireChampionProfilerRecorderSnapshot
+        {
+            mainThread = CreateProfilerMetricFixture("Internal", "CPU Main Thread Frame Time", "TimeNanoseconds", samples, mainThreadNanoseconds),
+            gcAllocatedInFrame = new FireChampionProfilerMetricSnapshot
+            {
+                category = "Memory",
+                name = "GC Allocated In Frame",
+                unit = "Bytes",
+                valid = false,
+                running = false
+            },
+            gcUsedMemory = CreateProfilerMetricFixture("Memory", "GC Used Memory", "Bytes", samples, gcUsedBytes),
+            totalUsedMemory = CreateProfilerMetricFixture("Memory", "Total Used Memory", "Bytes", samples, totalUsedBytes)
+        };
+    }
+
+    private static FireChampionProfilerMetricSnapshot CreateProfilerMetricFixture(
+        string category,
+        string name,
+        string unit,
+        int samples,
+        double value)
+    {
+        return new FireChampionProfilerMetricSnapshot
+        {
+            category = category,
+            name = name,
+            unit = unit,
+            valid = true,
+            running = true,
+            samples = samples,
+            invalidSamples = 0,
+            firstRaw = value,
+            lastRaw = value,
+            minRaw = value,
+            maxRaw = value,
+            averageRaw = value
         };
     }
 
@@ -298,7 +446,15 @@ public static class FireChampionProjectValidator
             smashWinners = 2,
             errors = 4,
             skillsUsed = 5,
-            serveFaults = 1
+            serveFaults = 1,
+            leftVy = 4.0f,
+            leftGrounded = false,
+            leftSwingTimer = 0.18f,
+            leftVisualMoveDirection = 1,
+            rightVy = -2.0f,
+            rightGrounded = false,
+            rightSwingTimer = 0.06f,
+            rightVisualMoveDirection = -1
         };
         transition = sync.Observe(clientWin);
         Require(errors,
@@ -330,13 +486,35 @@ public static class FireChampionProjectValidator
 
         string encoded = clientWin.Encode();
         GameSnapshot decoded;
-        Require(errors, GameSnapshot.TryDecode(encoded, out decoded) && decoded.hasMatchState && decoded.WinnerSide() == Side.Right, "Network match sync check failed: extended snapshot round trip failed.");
+        Require(
+            errors,
+            GameSnapshot.TryDecode(encoded, out decoded) &&
+            decoded.hasMatchState &&
+            decoded.hasAnimationState &&
+            decoded.leftVisualMoveDirection == 1 &&
+            decoded.rightVisualMoveDirection == -1 &&
+            Mathf.Abs(decoded.leftVy - 4.0f) < 0.001f &&
+            Mathf.Abs(decoded.rightSwingTimer - 0.06f) < 0.001f &&
+            decoded.WinnerSide() == Side.Right,
+            "Network match sync check failed: animation-extended snapshot round trip failed.");
         string[] encodedParts = encoded.Split('|');
+        Require(errors, encodedParts.Length == 50, "Network match sync check failed: current snapshot should contain 50 fields.");
+        string legacyMatchPacket = string.Join("|", encodedParts, 0, 42);
+        GameSnapshot legacyMatchDecoded;
+        Require(errors,
+            GameSnapshot.TryDecode(legacyMatchPacket, out legacyMatchDecoded) && legacyMatchDecoded.hasMatchState && !legacyMatchDecoded.hasAnimationState,
+            "Network match sync check failed: legacy 42-field snapshot should remain decodable.");
         string legacyPacket = string.Join("|", encodedParts, 0, 34);
         GameSnapshot legacyDecoded;
         Require(errors,
             GameSnapshot.TryDecode(legacyPacket, out legacyDecoded) && legacyDecoded.hasMetadata && !legacyDecoded.hasMatchState,
             "Network match sync check failed: legacy 34-field snapshot should remain decodable.");
+        for (int partialFieldCount = 43; partialFieldCount < 50; partialFieldCount++)
+        {
+            GameSnapshot partialDecoded;
+            string partialPacket = string.Join("|", encodedParts, 0, partialFieldCount);
+            Require(errors, !GameSnapshot.TryDecode(partialPacket, out partialDecoded), "Network match sync check failed: partial animation snapshot was accepted.");
+        }
 
         Require(errors,
             FireChampionCourtCollision.CrossedNetTooLow(new Vector2(-0.05f, 1.30f), new Vector2(0.05f, 1.00f), 1.25f),
@@ -390,6 +568,23 @@ public static class FireChampionProjectValidator
         Require(errors, courtAssets.Background(-1) != null, "Court background fallback should recover from a negative index.");
         Require(errors, courtAssets.Background(int.MaxValue) != null, "Court background fallback should recover from an oversized index.");
 
+        FireChampionFontAssets fontAssets = FireChampionFontAssets.Load();
+        Require(errors, fontAssets.UiFont != null, "Missing UI font resource: Resources/" + FireChampionFontAssets.UiFontResourcePath);
+        Require(errors, fontAssets.LicenseText != null, "Missing UI font license: Resources/" + FireChampionFontAssets.LicenseResourcePath);
+        Require(errors, fontAssets.GlyphWarmupText != null, "Missing UI font glyph warmup list: Resources/" + FireChampionFontAssets.GlyphWarmupResourcePath);
+        Require(errors,
+            fontAssets.LicenseText != null && fontAssets.LicenseText.text.Contains("SIL OPEN FONT LICENSE Version 1.1"),
+            "UI font license check failed: expected SIL Open Font License 1.1 text.");
+        Require(errors, fontAssets.WarmUp(), "UI font warmup check failed: runtime glyph requests could not be prepared.");
+        ValidateFontGlyphCoverage(errors, fontAssets.GlyphWarmupText);
+        if (fontAssets.UiFont != null)
+        {
+            GUISkin fontProbe = ScriptableObject.CreateInstance<GUISkin>();
+            FireChampionGuiTheme.ApplyFont(fontProbe, fontAssets.UiFont);
+            Require(errors, fontProbe.font == fontAssets.UiFont && fontProbe.label.font == fontAssets.UiFont, "UI font binding check failed: theme did not bind the project font.");
+            UnityEngine.Object.DestroyImmediate(fontProbe);
+        }
+
         for (int i = 0; i < FireChampionCharacterAssets.RequiredResourcePaths.Length; i++)
         {
             string path = FireChampionCharacterAssets.RequiredResourcePaths[i];
@@ -403,6 +598,43 @@ public static class FireChampionProjectValidator
             }
         }
 
+        FireChampionCharacterAnimationAssets animationAssets = FireChampionCharacterAnimationAssets.Load();
+        for (int i = 0; i < FireChampionCharacterAnimationAssets.RequiredResourcePaths.Length; i++)
+        {
+            string path = FireChampionCharacterAnimationAssets.RequiredResourcePaths[i];
+            Texture2D texture = Resources.Load<Texture2D>(path);
+            Require(errors, texture != null, "Missing character animation resource: Resources/" + path);
+            if (texture == null)
+            {
+                continue;
+            }
+
+            Require(
+                errors,
+                texture.width == FireChampionCharacterAnimationAssets.SheetWidth &&
+                texture.height == FireChampionCharacterAnimationAssets.SheetHeight,
+                "Character animation resource should be 1024x1024: Resources/" + path);
+            Require(errors, texture.filterMode == FilterMode.Bilinear, "Character animation should use bilinear filtering: Resources/" + path);
+            Require(errors, texture.wrapMode == TextureWrapMode.Clamp, "Character animation should use clamp wrapping: Resources/" + path);
+
+            string assetPath = "Assets/Resources/" + path + ".png";
+            TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            Require(errors, importer != null, "Missing texture importer for character animation: " + assetPath);
+            if (importer != null)
+            {
+                Require(errors, importer.alphaIsTransparency, "Character animation transparency import is disabled: " + assetPath);
+                Require(errors, !importer.mipmapEnabled, "Character animation mipmaps should be disabled: " + assetPath);
+                Require(errors, !importer.isReadable, "Character animation should not remain CPU-readable: " + assetPath);
+            }
+
+            string roleCode = FireChampionCharacterAnimationAssets.RoleCodes[i];
+            Require(errors, animationAssets.Sheet(roleCode.ToLowerInvariant()) == texture, "Character animation role lookup failed: " + roleCode);
+        }
+
+        Require(errors, FireChampionCharacterAnimationAssets.RoleIndex(" core ") == 0, "Character animation role normalization failed for CORE.");
+        Require(errors, FireChampionCharacterAnimationAssets.RoleIndex("unknown") == -1, "Unknown character animation role should not resolve.");
+        Require(errors, animationAssets.Sheet("unknown") == null, "Unknown character animation role should use fallback art.");
+
         for (int i = 0; i < FireChampionAudioAssets.RequiredResourcePaths.Length; i++)
         {
             string path = FireChampionAudioAssets.RequiredResourcePaths[i];
@@ -411,6 +643,51 @@ public static class FireChampionProjectValidator
             if (clip != null)
             {
                 Require(errors, clip.samples > 0 && clip.length >= 0.03f, "Audio resource should be a non-empty short cue: Resources/" + path);
+            }
+        }
+    }
+
+    private static void ValidateFontGlyphCoverage(List<string> errors, TextAsset glyphAsset)
+    {
+        if (glyphAsset == null)
+        {
+            return;
+        }
+
+        string glyphs = glyphAsset.text ?? "";
+        HashSet<char> missing = new HashSet<char>();
+        string scriptsDirectory = Path.Combine(Application.dataPath, "Scripts");
+        string[] scriptFiles = Directory.GetFiles(scriptsDirectory, "*.cs", SearchOption.AllDirectories);
+        for (int i = 0; i < scriptFiles.Length; i++)
+        {
+            CollectMissingCjk(File.ReadAllText(scriptFiles[i]), glyphs, missing);
+        }
+
+        string balancePath = Path.GetFullPath(Path.Combine(Application.dataPath, "..", BalanceAssetPath));
+        if (File.Exists(balancePath))
+        {
+            CollectMissingCjk(File.ReadAllText(balancePath), glyphs, missing);
+        }
+
+        Require(
+            errors,
+            missing.Count == 0,
+            "UI font glyph warmup list is missing runtime CJK characters: " + new string(new List<char>(missing).ToArray()));
+    }
+
+    private static void CollectMissingCjk(string text, string glyphs, HashSet<char> missing)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        for (int i = 0; i < text.Length; i++)
+        {
+            char value = text[i];
+            if (value >= '\u2E80' && value <= '\u9FFF' && glyphs.IndexOf(value) < 0)
+            {
+                missing.Add(value);
             }
         }
     }
@@ -503,9 +780,15 @@ public static class FireChampionProjectValidator
         ValidateAiTuning(errors, balance.ai);
         Require(errors, balance.network.pingIntervalSeconds > 0.0f, "Network ping interval must be positive.");
         Require(errors, balance.network.pingRetrySeconds > balance.network.pingIntervalSeconds, "Network ping retry should be longer than the ping interval.");
+        Require(errors, balance.network.disconnectTimeoutSeconds > balance.network.pingRetrySeconds, "Network disconnect timeout should be longer than the ping retry interval.");
         Require(errors, balance.gameplay.energy.maxEnergy > 0, "Max energy must be positive.");
         Require(errors, balance.gameplay.energy.skillCost > 0, "Skill cost must be positive.");
         Require(errors, balance.gameplay.practice.timelineCapacity >= 3 && balance.gameplay.practice.timelineCapacity <= 12, "Practice timeline capacity should be between 3 and 12.");
+        Require(errors, balance.gameplay.practice.targetRadius > 0.0f, "Practice target radius must be positive.");
+        Require(errors, balance.gameplay.practice.targetMinX >= 0.0f && balance.gameplay.practice.targetBackMargin >= 0.0f, "Practice target placement margins must be non-negative.");
+        Require(errors, balance.gameplay.practice.sweetSpotRadiusRatio > 0.0f && balance.gameplay.practice.sweetSpotRadiusRatio <= 1.0f, "Practice sweet-spot ratio must be within 0..1.");
+        Require(errors, balance.gameplay.tutorial != null && balance.gameplay.tutorial.stuckHintDelaySeconds > 0.0f, "Tutorial stuck-hint delay must be positive.");
+        Require(errors, balance.gameplay.court.windVerticalPhaseMultiplier > 0.0f, "Court vertical wind phase multiplier must be positive.");
         Require(errors, balance.gameplay.swing.hitActiveWindow > 0, "Hit active window must be positive.");
         Require(errors, balance.gameplay.shot.smashPower > balance.gameplay.shot.flatSpeed, "Smash power should exceed flat shot speed.");
         Require(errors, balance.gameplay.shot.dropForward > 0, "Drop forward speed must be positive.");
@@ -670,6 +953,19 @@ public static class FireChampionProjectValidator
         Require(errors, IsAlpha(visuals.courtSoftLineAlpha), "Visual check failed: court soft line alpha must be 0..1.");
         Require(errors, IsAlpha(visuals.courtGlowAlpha), "Visual check failed: court glow alpha must be 0..1.");
         Require(errors, IsAlpha(visuals.skillAuraAlpha), "Visual check failed: skill aura alpha must be 0..1.");
+        ValidateGuiTheme(errors, visuals.uiTheme);
+
+        BalanceCharacterAnimationTuning animation = visuals.characterAnimation;
+        Require(errors, animation != null, "Character animation tuning is missing.");
+        if (animation != null)
+        {
+            Require(errors, animation.idleFps > 0.0f && animation.footworkFps > animation.idleFps, "Character animation FPS tuning is invalid.");
+            Require(errors, animation.spriteHeightWorld > 0.0f, "Character animation world height must be positive.");
+            Require(errors, animation.spriteMinPixels > 0.0f && animation.spriteMaxPixels >= animation.spriteMinPixels, "Character animation pixel limits are invalid.");
+            Require(errors, animation.takeoffHeight > 0.0f && animation.apexVelocity > 0.0f && animation.fallVelocity < 0.0f, "Character animation airborne thresholds are invalid.");
+            Require(errors, animation.swingHandOffsetY > 0.0f, "Character animation racket hand offset is invalid.");
+            ValidateCharacterAnimation(errors, visuals, swing);
+        }
 
         PlayerActor idle = new PlayerActor(Side.Left, 0, -4.0f);
         FireChampionCharacterMotionPose idlePose = FireChampionCharacterMotion.Evaluate(idle, 0.5f, 0.0f, visuals, swing);
@@ -704,6 +1000,136 @@ public static class FireChampionProjectValidator
             Vector2.Distance(new Vector2(movedPivot.x, movedPivot.y), pivot + swingPose.offset) < 0.01f,
             "Character motion check failed: GUI pose matrix did not preserve the foot pivot.");
         Debug.Log("Fire Champion character motion validation passed.");
+    }
+
+    private static void ValidateCharacterAnimation(
+        List<string> errors,
+        BalanceVisualTuning visuals,
+        BalanceSwingTuning swing)
+    {
+        HashSet<string> uvKeys = new HashSet<string>();
+        for (int row = 0; row < FireChampionCharacterAnimationAssets.Rows; row++)
+        {
+            for (int frame = 0; frame < FireChampionCharacterAnimationAssets.Columns; frame++)
+            {
+                Rect uv = FireChampionCharacterAnimator.FrameRect((FireChampionCharacterAnimationState)row, frame);
+                Require(errors, uv.xMin >= 0.0f && uv.yMin >= 0.0f && uv.xMax <= 1.0f && uv.yMax <= 1.0f, "Character animation UV is outside 0..1.");
+                uvKeys.Add(uv.x.ToString("F3", CultureInfo.InvariantCulture) + ":" + uv.y.ToString("F3", CultureInfo.InvariantCulture));
+            }
+        }
+
+        Require(errors, uvKeys.Count == 16, "Character animation UV cells should be unique.");
+        Rect topLeft = FireChampionCharacterAnimator.FrameRect(FireChampionCharacterAnimationState.Idle, 0);
+        Rect bottomLeft = FireChampionCharacterAnimator.FrameRect(FireChampionCharacterAnimationState.Swing, 0);
+        Require(errors, topLeft.y > bottomLeft.y, "Character animation top-origin rows were not converted to Unity UV coordinates.");
+
+        Vector2 foot = new Vector2(320.0f, 480.0f);
+        Rect anchored = FireChampionCharacterAnimator.FootAnchoredRect(foot, 200.0f);
+        Vector2 restoredFoot = new Vector2(
+            anchored.x + anchored.width * FireChampionCharacterAnimationAssets.FootAnchor.x / FireChampionCharacterAnimationAssets.CellSize,
+            anchored.y + anchored.height * FireChampionCharacterAnimationAssets.FootAnchor.y / FireChampionCharacterAnimationAssets.CellSize);
+        Require(errors, Vector2.Distance(restoredFoot, foot) < 0.01f, "Character animation foot anchor is unstable.");
+
+        PlayerActor player = new PlayerActor(Side.Left, 0, -4.0f);
+        FireChampionCharacterAnimationFrame idle = FireChampionCharacterAnimator.Evaluate(player, 0.2f, 0.0f, visuals, swing);
+        player.visualMoveDirection = 1;
+        FireChampionCharacterAnimationFrame moving = FireChampionCharacterAnimator.Evaluate(player, 0.2f, 0.0f, visuals, swing);
+        player.grounded = false;
+        player.y = 0.1f;
+        player.vy = 5.0f;
+        FireChampionCharacterAnimationFrame takeoff = FireChampionCharacterAnimator.Evaluate(player, 0.2f, 0.0f, visuals, swing);
+        player.y = 1.0f;
+        FireChampionCharacterAnimationFrame rising = FireChampionCharacterAnimator.Evaluate(player, 0.2f, 0.0f, visuals, swing);
+        player.vy = 0.0f;
+        FireChampionCharacterAnimationFrame apex = FireChampionCharacterAnimator.Evaluate(player, 0.2f, 0.0f, visuals, swing);
+        player.vy = -3.0f;
+        FireChampionCharacterAnimationFrame falling = FireChampionCharacterAnimator.Evaluate(player, 0.2f, 0.0f, visuals, swing);
+        player.swingTimer = swing == null ? 0.2f : swing.swingPoseTimer;
+        FireChampionCharacterAnimationFrame swinging = FireChampionCharacterAnimator.Evaluate(player, 0.2f, 0.0f, visuals, swing);
+
+        Require(errors, idle.state == FireChampionCharacterAnimationState.Idle && idle.IsValid, "Character animation idle selection failed.");
+        Require(errors, moving.state == FireChampionCharacterAnimationState.Footwork && moving.IsValid, "Character animation footwork selection failed.");
+        Require(errors, takeoff.state == FireChampionCharacterAnimationState.Airborne && takeoff.frameIndex == 0, "Character animation takeoff selection failed.");
+        Require(errors, rising.frameIndex == 1 && apex.frameIndex == 2 && falling.frameIndex == 3, "Character animation airborne sequence selection failed.");
+        Require(errors, swinging.state == FireChampionCharacterAnimationState.Swing, "Character animation swing should override airborne and movement states.");
+        Debug.Log("Fire Champion character animation validation passed.");
+    }
+
+    private static void ValidateGuiTheme(List<string> errors, BalanceUiThemeTuning theme)
+    {
+        Require(errors, theme != null, "UI theme tuning is missing.");
+        if (theme == null)
+        {
+            return;
+        }
+
+        Require(errors, theme.labelFontSize >= 12 && theme.labelFontSize <= 28, "UI theme label font size is out of range.");
+        Require(errors, theme.buttonFontSize >= 12 && theme.buttonFontSize <= 26, "UI theme button font size is out of range.");
+        Require(errors, theme.textFieldFontSize >= 12 && theme.textFieldFontSize <= 24, "UI theme text-field font size is out of range.");
+        Require(errors, theme.cornerRadius >= 0 && theme.cornerRadius <= 8, "UI theme corner radius is out of range.");
+        Require(errors, theme.borderWidth >= 1 && theme.borderWidth <= 3, "UI theme border width is out of range.");
+        Require(errors, theme.horizontalPadding >= 6 && theme.horizontalPadding <= 24, "UI theme horizontal padding is out of range.");
+        Require(errors, theme.verticalPadding >= 3 && theme.verticalPadding <= 14, "UI theme vertical padding is out of range.");
+        Require(errors, theme.sliderThumbWidth >= 10 && theme.sliderThumbHeight >= 16, "UI theme slider thumb is too small.");
+
+        Color text = theme.textPrimary.ToColor(Color.white);
+        Color panel = FireChampionGuiTheme.InfoPanelColor(theme, false);
+        Color control = theme.controlNormal.ToColor(Color.black);
+        Color field = theme.fieldNormal.ToColor(Color.black);
+        Require(errors, FireChampionGuiTheme.ContrastRatio(text, panel) >= 4.5f, "UI theme info-card contrast is too low.");
+        Require(errors, FireChampionGuiTheme.ContrastRatio(text, control) >= 4.5f, "UI theme control contrast is too low.");
+        Require(errors, FireChampionGuiTheme.ContrastRatio(text, field) >= 4.5f, "UI theme text-field contrast is too low.");
+        Color primaryAccent = FireChampionGuiTheme.AccentPrimaryColor(theme);
+        Color secondaryAccent = FireChampionGuiTheme.AccentSecondaryColor(theme);
+        Require(errors,
+            Vector3.Distance(new Vector3(primaryAccent.r, primaryAccent.g, primaryAccent.b), new Vector3(secondaryAccent.r, secondaryAccent.g, secondaryAccent.b)) >= 0.25f,
+            "UI theme accents are too similar to communicate distinct states.");
+        Require(errors,
+            FireChampionGuiTheme.ContrastRatio(FireChampionGuiTheme.InfoTextColor(theme, true), FireChampionGuiTheme.InfoPanelColor(theme, true)) >= 7.0f,
+            "High-contrast UI theme does not meet the enhanced contrast target.");
+
+        BalanceUiThemeTuning invalid = new BalanceUiThemeTuning
+        {
+            labelFontSize = 99,
+            buttonFontSize = 0,
+            textFieldFontSize = 99,
+            cornerRadius = 99,
+            borderWidth = 0,
+            horizontalPadding = 1,
+            verticalPadding = 99,
+            sliderThumbWidth = 1,
+            sliderThumbHeight = 99,
+            textPrimary = new BalanceColor()
+        };
+        invalid.Normalize(theme);
+        Require(errors,
+            invalid.labelFontSize == 28
+                && invalid.buttonFontSize == theme.buttonFontSize
+                && invalid.textFieldFontSize == 24
+                && invalid.cornerRadius == 8
+                && invalid.borderWidth == theme.borderWidth
+                && invalid.horizontalPadding == 6
+                && invalid.verticalPadding == 14
+                && invalid.sliderThumbWidth == 10
+                && invalid.sliderThumbHeight == 32
+                && invalid.textPrimary.a > 0.0f,
+            "UI theme normalization failed to clamp or restore invalid values.");
+
+        Rect networkPanel = FireChampionNetworkMenuRenderer.PanelRect(960.0f, 540.0f);
+        Rect networkContent = FireChampionNetworkMenuRenderer.ContentRect(networkPanel);
+        Require(errors,
+            networkPanel.xMin >= 0.0f
+                && networkPanel.yMin >= 0.0f
+                && networkPanel.xMax <= 960.0f
+                && networkPanel.yMax <= 540.0f,
+            "Network menu panel escapes the 960x540 viewport.");
+        Require(errors,
+            networkContent.xMin >= networkPanel.xMin
+                && networkContent.yMin >= networkPanel.yMin
+                && networkContent.xMax <= networkPanel.xMax
+                && networkContent.yMax <= networkPanel.yMax,
+            "Network menu scroll content escapes its panel.");
+        Debug.Log("Fire Champion unified UI theme validation passed.");
     }
 
     private static void ValidateCosmetics(List<string> errors, CosmeticConfig[] cosmetics)
@@ -773,6 +1199,33 @@ public static class FireChampionProjectValidator
         Require(errors, FireChampionMatchRules.IsGameWon(rules, 11, 10), "Rule check failed: hard cap should win.");
         Require(errors, FireChampionMatchRules.GamesNeededToWinMatch(RulesetConfig.Tournament()) == 2, "Rule check failed: best-of-three should require two games.");
         Require(errors, FireChampionMatchRules.IsServeFault(0, Side.Right, Side.Left), "Rule check failed: zero-hit point against server should be serve fault.");
+        Require(errors,
+            FireChampionMatchRules.IsSmashWinner(ShotType.Smash, Side.Left, Side.Left, -8.0f, -1.0f),
+            "Rule check failed: a downward smash won by its hitter should count as a smash winner.");
+        Require(errors,
+            !FireChampionMatchRules.IsSmashWinner(ShotType.Drop, Side.Left, Side.Left, -8.0f, -1.0f)
+                && !FireChampionMatchRules.IsSmashWinner(ShotType.Smash, Side.Right, Side.Left, -8.0f, -1.0f),
+            "Rule check failed: downward non-smashes and opponent points must not count as smash winners.");
+        Require(errors,
+            FireChampionRallyEndReasonRules.DisplayText(FireChampionRallyEndReason.Net) == "触网"
+                && FireChampionRallyEndReasonRules.DisplayText(FireChampionRallyEndReason.Out) == "界外"
+                && FireChampionRallyEndReasonRules.DisplayText(FireChampionRallyEndReason.Landing) == "落地"
+                && FireChampionRallyEndReasonRules.DisplayText(FireChampionRallyEndReason.Qa, "QA 赛点") == "QA 赛点",
+            "Rally outcome check failed: typed end reasons should map to stable display text.");
+        Require(errors,
+            FireChampionRallyEndReasonRules.IsPracticeLanding(FireChampionRallyEndReason.Landing)
+                && !FireChampionRallyEndReasonRules.IsPracticeLanding(FireChampionRallyEndReason.Net)
+                && !FireChampionRallyEndReasonRules.IsPracticeLanding(FireChampionRallyEndReason.Out),
+            "Rally outcome check failed: only landing should evaluate the practice target.");
+        Require(errors,
+            FireChampionProfileSaveFeedback.Message(true, "设置已保存", "ignored") == "设置已保存",
+            "Profile save feedback check failed: successful writes should use the authored success message.");
+        Require(errors,
+            FireChampionProfileSaveFeedback.Message(false, "设置已保存", "档案保存失败: disk full") == "档案保存失败: disk full",
+            "Profile save feedback check failed: failed writes must expose the store failure instead of success copy.");
+        Require(errors,
+            !string.IsNullOrEmpty(FireChampionProfileSaveFeedback.Message(false, "", "")),
+            "Profile save feedback check failed: missing store status should still produce a visible failure.");
     }
 
     private static void ValidateProfileProgression(List<string> errors)
@@ -849,6 +1302,46 @@ public static class FireChampionProjectValidator
         Require(errors, fallbackProfile != null && fallbackProfile.nickname == "Player", "Profile runtime check failed: null profile should normalize to Player.");
         Require(errors, FireChampionProfileRuntime.ClampNickname("  Ace  ") == "Ace", "Profile runtime check failed: nickname should trim whitespace.");
 
+        ProfileData invalidSemantics = new ProfileData();
+        invalidSemantics.nickname = "   ";
+        invalidSemantics.p1.left = (KeyCode)int.MaxValue;
+        invalidSemantics.p1.right = KeyCode.Z;
+        invalidSemantics.selectedLeftCharacter = -9;
+        invalidSemantics.totalWins = -5;
+        invalidSemantics.tournamentMedals = -12;
+        invalidSemantics.tournamentResumeRound = -3;
+        invalidSemantics.masterVolume = float.NaN;
+        invalidSemantics.practiceTargetAttempts = 2;
+        invalidSemantics.practiceTargetHits = 8;
+        invalidSemantics.practiceHitContacts = 3;
+        invalidSemantics.practiceSweetSpotHits = 7;
+        invalidSemantics.aiHighSamples = -4;
+        invalidSemantics.aiRecentShotHistory = "h?d!";
+        invalidSemantics.aiHighRatio = float.PositiveInfinity;
+        invalidSemantics = FireChampionProfileSemantics.NormalizeLoaded(invalidSemantics);
+        Require(errors,
+            invalidSemantics.nickname == "Player"
+                && invalidSemantics.p1.left == KeyBinding.DefaultP1().left
+                && invalidSemantics.p1.right == KeyCode.Z,
+            "Profile semantic check failed: invalid text/keys should normalize while valid custom keys remain.");
+        Require(errors,
+            invalidSemantics.selectedLeftCharacter == 0
+                && invalidSemantics.totalWins == 0
+                && invalidSemantics.tournamentMedals == 0
+                && invalidSemantics.tournamentResumeRound == 0,
+            "Profile semantic check failed: persisted indices and counters must be non-negative.");
+        Require(errors,
+            Mathf.Approximately(invalidSemantics.masterVolume, FireChampionProfileSemantics.DefaultMasterVolume)
+                && invalidSemantics.practiceTargetHits == invalidSemantics.practiceTargetAttempts
+                && invalidSemantics.practiceSweetSpotHits == invalidSemantics.practiceHitContacts,
+            "Profile semantic check failed: volume and practice relationships should be bounded.");
+        Require(errors,
+            invalidSemantics.aiHighSamples == 0
+                && invalidSemantics.aiRecentShotHistory == "HD"
+                && !float.IsNaN(invalidSemantics.aiHighRatio)
+                && !float.IsInfinity(invalidSemantics.aiHighRatio),
+            "Profile semantic check failed: AI memory must sanitize invalid counts, history, and ratios.");
+
         PlayerActor actor = new PlayerActor(Side.Left, 0, -2.5f);
         profile.selectedLeftCosmetic = 0;
         Color defaultAccent = FireChampionProfileRuntime.ActorAccent(actor, roster, cosmetics, profile);
@@ -876,6 +1369,37 @@ public static class FireChampionProjectValidator
             ProfileData loaded = ProfileStore.LoadFromDirectory(tempDirectory);
             Require(errors, ProfilePersistenceFixtureMatches(loaded), "Profile persistence check failed: loaded profile does not match saved fixture.");
             Require(errors, ProfileStore.LastOperationSucceeded, "Profile persistence check failed: ProfileStore should report the latest load/save as successful.");
+            string semanticDirectory = Path.Combine(tempDirectory, "SemanticLoad");
+            Directory.CreateDirectory(semanticDirectory);
+            ProfileData semanticFixture = new ProfileData();
+            semanticFixture.nickname = "   ";
+            semanticFixture.totalLosses = -9;
+            semanticFixture.masterVolume = 4.0f;
+            semanticFixture.practiceTargetAttempts = 1;
+            semanticFixture.practiceTargetHits = 5;
+            string semanticJson = JsonUtility.ToJson(semanticFixture, true);
+            string semanticJsonFailure;
+            Require(errors,
+                FireChampionProfileSemantics.TryValidateStoredJson(semanticJson, out semanticJsonFailure),
+                "Profile persistence check failed: semantic fixture should remain structurally playable after JSON round trip. " + semanticJsonFailure);
+            File.WriteAllText(
+                Path.Combine(semanticDirectory, ProfileStore.FileName),
+                semanticJson);
+            ProfileData semanticLoaded = ProfileStore.LoadFromDirectory(semanticDirectory);
+            Require(errors,
+                ProfileStore.LastOperationSucceeded
+                    && semanticLoaded.nickname == "Player"
+                    && semanticLoaded.p1.left == KeyBinding.DefaultP1().left
+                    && semanticLoaded.totalLosses == 0
+                    && Mathf.Approximately(semanticLoaded.masterVolume, 1.0f)
+                    && semanticLoaded.practiceTargetHits == 1,
+                "Profile persistence check failed: semantic normalization must run immediately after JSON loading."
+                    + " status=" + ProfileStore.LastStatus
+                    + ", nickname=" + semanticLoaded.nickname
+                    + ", p1Left=" + semanticLoaded.p1.left
+                    + ", losses=" + semanticLoaded.totalLosses
+                    + ", volume=" + semanticLoaded.masterVolume
+                    + ", targetHits=" + semanticLoaded.practiceTargetHits);
             string profilePath = Path.Combine(tempDirectory, ProfileStore.FileName);
             string backupPath = profilePath + FireChampionAtomicFileStore.BackupSuffix;
             string temporaryPath = profilePath + FireChampionAtomicFileStore.TemporarySuffix;
@@ -884,6 +1408,17 @@ public static class FireChampionProjectValidator
             File.WriteAllText(temporaryPath, "stale temporary file");
             Require(errors, ProfileStore.SaveToDirectory(profile, tempDirectory), "Profile persistence check failed: save with stale temporary file did not succeed.");
             Require(errors, !File.Exists(temporaryPath), "Profile persistence check failed: stale temporary file should be cleaned during save.");
+
+            ProfileData unusableControls = CreateProfilePersistenceFixture();
+            unusableControls.p1 = new KeyBinding();
+            File.WriteAllText(profilePath, JsonUtility.ToJson(unusableControls, true));
+            ProfileData bindingRecovered = ProfileStore.LoadFromDirectory(tempDirectory);
+            Require(errors,
+                ProfilePersistenceFixtureMatches(bindingRecovered)
+                    && ProfileStore.LastOperationSucceeded
+                    && ProfileStore.LastRecoveryUsed
+                    && ProfileStore.LastPrimaryRepairSucceeded,
+                "Profile persistence check failed: an unplayable primary key map should recover and repair from the valid backup.");
 
             File.WriteAllText(profilePath, "{}");
             ProfileData recovered = ProfileStore.LoadFromDirectory(tempDirectory);
@@ -919,6 +1454,8 @@ public static class FireChampionProjectValidator
         Require(errors, result.Passed, "Settings save/reload QA check failed: isolated Player-style save/load did not pass. " + result.status);
         Require(errors, report.Contains("passed=true"), "Settings save/reload QA check failed: report should include passed=true.");
         Require(errors, report.Contains("recentHabitHistoryMatches=true"), "Settings save/reload QA check failed: report should confirm recent habit history persistence.");
+        Require(errors, report.Contains("dropHabitMemoryMatches=true"), "Settings save/reload QA check failed: report should confirm drop-habit persistence.");
+        Require(errors, report.Contains("legacyThreeCategoryProfileCompatible=true"), "Settings save/reload QA check failed: report should confirm legacy H/F/S compatibility.");
         Require(errors, report.Contains("backupCreated=true"), "Settings save/reload QA check failed: report should confirm backup creation.");
         Require(errors, report.Contains("corruptionRecoverySucceeded=true"), "Settings save/reload QA check failed: report should confirm corrupt-primary recovery.");
         Require(errors, report.Contains("primaryRepairSucceeded=true"), "Settings save/reload QA check failed: report should confirm primary repair.");
@@ -974,6 +1511,460 @@ public static class FireChampionProjectValidator
         FireChampionAutoMatchStabilityQaResult badResult = FireChampionAutoMatchStabilityQa.AnalyzeSamples(6.0f, badSamples, 0.05f);
         Require(errors, !badResult.Passed && !badResult.finiteState, "Auto-match stability QA check failed: invalid physics sample should fail.");
         Debug.Log("Fire Champion auto-match stability QA validation passed.");
+    }
+
+    private static void ValidateContinuousMatchSoakQa(List<string> errors)
+    {
+        int leftMask = 0;
+        int rightMask = 0;
+        int courtMask = 0;
+        for (int i = 0; i < 12; i++)
+        {
+            FireChampionSoakFixture fixture = FireChampionContinuousMatchSoakQa.Fixture(i, 4, 3);
+            Require(errors,
+                fixture.index == i
+                && fixture.leftRole >= 0 && fixture.leftRole < 4
+                && fixture.rightRole >= 0 && fixture.rightRole < 4
+                && fixture.court >= 0 && fixture.court < 3,
+                "Continuous soak QA check failed: fixture indices must remain in range.");
+            leftMask |= 1 << fixture.leftRole;
+            rightMask |= 1 << fixture.rightRole;
+            courtMask |= 1 << fixture.court;
+        }
+
+        Require(errors, leftMask == 15, "Continuous soak QA check failed: fixture rotation should cover all left roles.");
+        Require(errors, rightMask == 15, "Continuous soak QA check failed: fixture rotation should cover all right roles.");
+        Require(errors, courtMask == 7, "Continuous soak QA check failed: fixture rotation should cover all courts.");
+
+        string fingerprintDirectory = Path.GetFullPath(Path.Combine(
+            Application.dataPath,
+            "..",
+            "..",
+            "outputs",
+            "FireChampionSoakFingerprintValidator",
+            Guid.NewGuid().ToString("N")));
+        string fingerprintPrimary = Path.Combine(fingerprintDirectory, "profile.json");
+        try
+        {
+            Directory.CreateDirectory(fingerprintDirectory);
+            File.WriteAllText(fingerprintPrimary, "PRIMARY-A");
+            File.WriteAllText(fingerprintPrimary + FireChampionAtomicFileStore.BackupSuffix, "BACKUP-A");
+            File.WriteAllText(fingerprintPrimary + FireChampionAtomicFileStore.TemporarySuffix, "TEMP-A");
+            FireChampionProfileFileSetFingerprint fingerprint = FireChampionContinuousMatchSoakQa.CaptureProfileFileSet(fingerprintPrimary);
+            Require(errors,
+                fingerprint.primary.readable && fingerprint.backup.readable && fingerprint.temporary.readable
+                    && FireChampionContinuousMatchSoakQa.ProfileFileSetMatches(fingerprintPrimary, fingerprint),
+                "Continuous soak QA check failed: primary/backup/temp profile fingerprints should round trip.");
+
+            string backupPath = fingerprintPrimary + FireChampionAtomicFileStore.BackupSuffix;
+            DateTime backupTimestamp = File.GetLastWriteTimeUtc(backupPath);
+            File.WriteAllText(backupPath, "BACKUP-B");
+            File.SetLastWriteTimeUtc(backupPath, backupTimestamp);
+            Require(errors,
+                !FireChampionContinuousMatchSoakQa.ProfileFileSetMatches(fingerprintPrimary, fingerprint),
+                "Continuous soak QA check failed: SHA-256 should detect same-length backup mutation with restored timestamp.");
+        }
+        finally
+        {
+            if (Directory.Exists(fingerprintDirectory))
+            {
+                Directory.Delete(fingerprintDirectory, true);
+            }
+        }
+
+        FireChampionContinuousMatchSoakQaConfig config = new FireChampionContinuousMatchSoakQaConfig
+        {
+            durationSeconds = 5.0f,
+            minimumMatches = 4
+        };
+        FireChampionContinuousMatchSoakSample[] healthySamples = CreateHealthyContinuousSoakSamples();
+        FireChampionContinuousMatchSoakQaResult healthy = FireChampionContinuousMatchSoakQa.AnalyzeSamples(
+            config,
+            4,
+            3,
+            healthySamples,
+            0.5f,
+            true,
+            true,
+            true);
+        string healthyReport = FireChampionContinuousMatchSoakQa.ReportText(healthy);
+        Require(errors, healthy.Passed, "Continuous soak QA check failed: healthy multi-match samples should pass. " + healthy.failure);
+        Require(errors,
+            healthy.completedMatches == 4 && healthy.restartRequests == 3 && healthy.confirmedRestarts == 3,
+            "Continuous soak QA check failed: healthy lifecycle should record four matches and three confirmed restarts.");
+        Require(errors,
+            healthyReport.Contains("passed=true") && healthyReport.Contains("match[3]=fixture:3"),
+            "Continuous soak QA check failed: report should include pass state and per-match evidence.");
+        string reportWriteFailure;
+        Require(errors,
+            !FireChampionContinuousMatchSoakQa.TryWriteReport(new string('\0', 1), healthy, out reportWriteFailure)
+                && !string.IsNullOrEmpty(reportWriteFailure),
+            "Continuous soak QA check failed: invalid report paths should be contained and reported.");
+
+        FireChampionContinuousMatchSoakQaConfig lowMinimumConfig = new FireChampionContinuousMatchSoakQaConfig
+        {
+            durationSeconds = 5.0f,
+            minimumMatches = 1
+        };
+        FireChampionContinuousMatchSoakQaResult lowMinimum = FireChampionContinuousMatchSoakQa.AnalyzeSamples(
+            lowMinimumConfig, 4, 3, healthySamples, 0.5f, true, true, true);
+        Require(errors,
+            lowMinimum.Passed && lowMinimum.completedMatches == 4,
+            "Continuous soak QA check failed: a low requested match count should continue until coverage and memory warmup are complete.");
+
+        FireChampionContinuousMatchSoakQaConfig exactDurationConfig = new FireChampionContinuousMatchSoakQaConfig
+        {
+            durationSeconds = 8.1f,
+            minimumMatches = 4
+        };
+        FireChampionContinuousMatchSoakQaResult earlyDuration = FireChampionContinuousMatchSoakQa.AnalyzeSamples(
+            exactDurationConfig, 4, 3, healthySamples, 0.5f, true, true, true);
+        Require(errors,
+            !earlyDuration.Passed && !earlyDuration.durationReached,
+            "Continuous soak QA check failed: 98 percent of the requested duration must not pass.");
+
+        FireChampionContinuousMatchSoakSample[] invalidPhysics = (FireChampionContinuousMatchSoakSample[])healthySamples.Clone();
+        invalidPhysics[1].shuttleX = float.NaN;
+        FireChampionContinuousMatchSoakQaResult invalidPhysicsResult = FireChampionContinuousMatchSoakQa.AnalyzeSamples(
+            config, 4, 3, invalidPhysics, 0.5f, true, true, true);
+        Require(errors,
+            !invalidPhysicsResult.Passed && !invalidPhysicsResult.finiteState && invalidPhysicsResult.failure.Contains("finite-state"),
+            "Continuous soak QA check failed: non-finite physics should fail.");
+
+        FireChampionContinuousMatchSoakSample[] dirtyReset = (FireChampionContinuousMatchSoakSample[])healthySamples.Clone();
+        dirtyReset[4].leftScore = 1;
+        FireChampionContinuousMatchSoakQaResult dirtyResetResult = FireChampionContinuousMatchSoakQa.AnalyzeSamples(
+            config, 4, 3, dirtyReset, 0.5f, true, true, true);
+        Require(errors,
+            !dirtyResetResult.Passed && !dirtyResetResult.resetIntegrity && dirtyResetResult.failure.Contains("match-reset"),
+            "Continuous soak QA check failed: a new fixture carrying old score should fail reset integrity.");
+
+        FireChampionContinuousMatchSoakSample[] staleRallyReset = (FireChampionContinuousMatchSoakSample[])healthySamples.Clone();
+        staleRallyReset[4].longestRally = 2;
+        FireChampionContinuousMatchSoakQaResult staleRallyResetResult = FireChampionContinuousMatchSoakQa.AnalyzeSamples(
+            config, 4, 3, staleRallyReset, 0.5f, true, true, true);
+        Require(errors,
+            !staleRallyResetResult.Passed && !staleRallyResetResult.resetIntegrity,
+            "Continuous soak QA check failed: a new fixture carrying the prior longest rally should fail reset integrity.");
+
+        FireChampionContinuousMatchSoakSample[] invalidGames = (FireChampionContinuousMatchSoakSample[])healthySamples.Clone();
+        invalidGames[3].leftGames = 0;
+        invalidGames[3].rightGames = 0;
+        FireChampionContinuousMatchSoakQaResult invalidGamesResult = FireChampionContinuousMatchSoakQa.AnalyzeSamples(
+            config, 4, 3, invalidGames, 0.5f, true, true, true);
+        Require(errors,
+            !invalidGamesResult.Passed && invalidGamesResult.failure.Contains("completion-score"),
+            "Continuous soak QA check failed: completed score and game winner must agree.");
+
+        FireChampionContinuousMatchSoakSample[] tiedCapScore = (FireChampionContinuousMatchSoakSample[])healthySamples.Clone();
+        tiedCapScore[3].leftScore = 11;
+        tiedCapScore[3].rightScore = 11;
+        FireChampionContinuousMatchSoakQaResult tiedCapScoreResult = FireChampionContinuousMatchSoakQa.AnalyzeSamples(
+            config, 4, 3, tiedCapScore, 0.5f, true, true, true);
+        Require(errors,
+            !tiedCapScoreResult.Passed && tiedCapScoreResult.failure.Contains("completion-score"),
+            "Continuous soak QA check failed: a tied 11:11 score must not count as a completed game.");
+
+        FireChampionContinuousMatchSoakSample[] beyondCapScore = (FireChampionContinuousMatchSoakSample[])healthySamples.Clone();
+        beyondCapScore[3].leftScore = 12;
+        beyondCapScore[3].rightScore = 3;
+        FireChampionContinuousMatchSoakQaResult beyondCapScoreResult = FireChampionContinuousMatchSoakQa.AnalyzeSamples(
+            config, 4, 3, beyondCapScore, 0.5f, true, true, true);
+        Require(errors,
+            !beyondCapScoreResult.Passed && beyondCapScoreResult.failure.Contains("completion-score"),
+            "Continuous soak QA check failed: scores beyond the 11-point cap must fail.");
+
+        FireChampionContinuousMatchSoakSample[] paused = (FireChampionContinuousMatchSoakSample[])healthySamples.Clone();
+        paused[2].paused = true;
+        FireChampionContinuousMatchSoakQaResult pausedResult = FireChampionContinuousMatchSoakQa.AnalyzeSamples(
+            config, 4, 3, paused, 0.5f, true, true, true);
+        Require(errors,
+            !pausedResult.Passed && pausedResult.failure.Contains("paused"),
+            "Continuous soak QA check failed: paused active play should fail.");
+
+        FireChampionContinuousMatchSoakSample[] memoryGrowth = (FireChampionContinuousMatchSoakSample[])healthySamples.Clone();
+        memoryGrowth[13].allocatedMemoryBytes += FireChampionContinuousMatchSoakQaResult.MaximumAllocatedMemoryGrowthBytes + 1L;
+        FireChampionContinuousMatchSoakQaResult memoryGrowthResult = FireChampionContinuousMatchSoakQa.AnalyzeSamples(
+            config, 4, 3, memoryGrowth, 0.5f, true, true, true);
+        Require(errors,
+            !memoryGrowthResult.Passed && memoryGrowthResult.failure.Contains("memory-growth"),
+            "Continuous soak QA check failed: excessive allocated-memory growth should fail.");
+
+        FireChampionContinuousMatchSoakSample[] missingMemorySample = (FireChampionContinuousMatchSoakSample[])healthySamples.Clone();
+        missingMemorySample[9].allocatedMemoryBytes = 0L;
+        FireChampionContinuousMatchSoakQaResult missingMemorySampleResult = FireChampionContinuousMatchSoakQa.AnalyzeSamples(
+            config, 4, 3, missingMemorySample, 0.5f, true, true, true);
+        Require(errors,
+            !missingMemorySampleResult.Passed && !missingMemorySampleResult.memorySamplingAvailable
+                && missingMemorySampleResult.failure.Contains("memory-sample"),
+            "Continuous soak QA check failed: unavailable memory sampling after warmup should fail instead of running forever.");
+
+        FireChampionContinuousMatchSoakSample[] stuckSummary = new FireChampionContinuousMatchSoakSample[7];
+        for (int i = 0; i < stuckSummary.Length; i++)
+        {
+            stuckSummary[i] = healthySamples[Mathf.Min(i, 3)];
+        }
+        FireChampionContinuousMatchSoakQaResult stuckSummaryResult = FireChampionContinuousMatchSoakQa.AnalyzeSamples(
+            config, 4, 3, stuckSummary, 1.0f, true, true, true);
+        Require(errors,
+            !stuckSummaryResult.Passed && !stuckSummaryResult.transitionIntegrity && stuckSummaryResult.failure.Contains("summary-transition"),
+            "Continuous soak QA check failed: remaining on Summary without a restart should fail.");
+
+        FireChampionContinuousMatchSoakSample[] neverScores =
+        {
+            healthySamples[0],
+            healthySamples[1]
+        };
+        FireChampionContinuousMatchSoakQaResult neverScoresResult = FireChampionContinuousMatchSoakQa.AnalyzeSamples(
+            config,
+            4,
+            3,
+            neverScores,
+            FireChampionContinuousMatchSoakQaResult.MaximumMatchDurationSeconds + 1.0f,
+            true,
+            true,
+            true);
+        Require(errors,
+            !neverScoresResult.Passed && !neverScoresResult.matchDurationWithinLimit && neverScoresResult.failure.Contains("match-timeout"),
+            "Continuous soak QA check failed: an active match that never completes should time out.");
+
+        Debug.Log("Fire Champion continuous match soak QA validation passed.");
+    }
+
+    private static FireChampionContinuousMatchSoakSample[] CreateHealthyContinuousSoakSamples()
+    {
+        List<FireChampionContinuousMatchSoakSample> samples = new List<FireChampionContinuousMatchSoakSample>();
+        const long baseMemory = 100L * 1024L * 1024L;
+        for (int fixtureIndex = 0; fixtureIndex < 4; fixtureIndex++)
+        {
+            FireChampionSoakFixture fixture = FireChampionContinuousMatchSoakQa.Fixture(fixtureIndex, 4, 3);
+            for (int stage = 0; stage < 4; stage++)
+            {
+                FireChampionContinuousMatchSoakSample sample = new FireChampionContinuousMatchSoakSample();
+                sample.screen = stage == 3 ? ScreenState.Summary : ScreenState.Playing;
+                sample.mode = GameMode.QuickAi;
+                sample.fixtureIndex = fixture.index;
+                sample.leftRole = fixture.leftRole;
+                sample.rightRole = fixture.rightRole;
+                sample.court = fixture.court;
+                sample.leftScore = stage == 0 ? 0 : stage == 1 ? 1 : stage == 2 ? 3 : 7;
+                sample.rightScore = stage == 3 ? 3 : 0;
+                sample.leftGames = stage == 3 ? 1 : 0;
+                sample.rallyHits = stage == 0 ? 0 : stage * 2;
+                sample.longestRally = stage == 0 ? 0 : stage * 2;
+                sample.errors = stage == 0 ? 0 : stage - 1;
+                sample.skillsUsed = stage >= 2 ? 1 : 0;
+                sample.serveFaults = 0;
+                sample.waitingForServe = false;
+                sample.matchOver = stage == 3;
+                sample.paused = false;
+                sample.qaAutoPlay = true;
+                sample.profileSaveSuppressed = true;
+                sample.runtimeReady = true;
+                sample.courtHalfWidth = 8.0f;
+                sample.groundY = 0.0f;
+                sample.shuttleX = -2.0f + stage * 1.1f;
+                sample.shuttleY = 1.0f + stage * 0.2f;
+                sample.shuttleVx = 2.0f - stage * 0.2f;
+                sample.shuttleVy = 1.5f - stage * 0.1f;
+                sample.leftX = -3.0f + stage * 0.1f;
+                sample.leftY = 0.0f;
+                sample.rightX = 3.0f - stage * 0.1f;
+                sample.rightY = 0.0f;
+                sample.allocatedMemoryBytes = baseMemory + fixtureIndex * 1024L * 1024L + stage * 4096L;
+                samples.Add(sample);
+            }
+        }
+        return samples.ToArray();
+    }
+
+    private static void ValidateLocalPvpFlowQa(List<string> errors)
+    {
+        FireChampionLocalPvpFlowQaResult result = new FireChampionLocalPvpFlowQaResult
+        {
+            modeCorrect = true,
+            twoHumanPlayers = true,
+            abilitiesEnabled = true,
+            leftMoved = true,
+            rightMoved = true,
+            leftJumped = true,
+            rightJumped = true,
+            leftServed = true,
+            rightServed = true,
+            leftFlatHit = true,
+            rightDropHit = true,
+            leftSkillUsed = true,
+            rightSkillUsed = true,
+            scoreAdvanced = true,
+            matchCompletedByScoring = true,
+            summaryReached = true,
+            profileSaveSuppressed = true,
+            profileFileUnchanged = true,
+            finiteState = true,
+            finalLeftScore = 7,
+            finalRightScore = 0,
+            finalLeftGames = 1,
+            finalRightGames = 0,
+            finalScreen = ScreenState.Summary,
+            finalMode = GameMode.LocalPvp,
+            profilePath = "F:/FireChampionRecords/fire_champion_profile.json"
+        };
+        result.FinalizeAssessment();
+        string report = FireChampionLocalPvpFlowQa.ReportText(result);
+        Require(errors, result.Passed, "Local PVP flow QA check failed: complete synthetic result should pass. " + result.failure);
+        Require(errors, report.Contains("passed=true"), "Local PVP flow QA check failed: report should include passed=true.");
+        Require(errors, report.Contains("twoHumanPlayers=true"), "Local PVP flow QA check failed: report should confirm two human-controlled players.");
+        Require(errors, report.Contains("rightDropHit=true"), "Local PVP flow QA check failed: report should confirm right-side drop contact.");
+        Require(errors, report.Contains("profileFileUnchanged=true"), "Local PVP flow QA check failed: report should confirm profile file isolation.");
+        string reportWriteFailure;
+        Require(errors,
+            !FireChampionLocalPvpFlowQa.TryWriteReport(new string('\0', 1), result, out reportWriteFailure)
+                && !string.IsNullOrEmpty(reportWriteFailure),
+            "Local PVP flow QA check failed: invalid report paths should be contained and reported.");
+
+        result.rightServed = false;
+        result.FinalizeAssessment();
+        Require(errors, !result.Passed && result.failure.Contains("right-serve"), "Local PVP flow QA check failed: missing right serve should fail assessment.");
+        Debug.Log("Fire Champion local PVP flow QA validation passed.");
+    }
+
+    private static void ValidateModeFlowQa(List<string> errors)
+    {
+        FireChampionModeFlowQaResult result = new FireChampionModeFlowQaResult
+        {
+            scope = FireChampionModeFlowScope.All,
+            tutorialModeStarted = true,
+            tutorialMoveJump = true,
+            tutorialServe = true,
+            tutorialFlatHit = true,
+            tutorialSmash = true,
+            tutorialSkill = true,
+            tutorialCompleted = true,
+            practiceModeStarted = true,
+            practiceContact = true,
+            practiceTargetHit = true,
+            practiceTargetMiss = true,
+            practiceTimelineRecorded = true,
+            practiceProfileCommitted = true,
+            practiceReturnedToMenu = true,
+            tournamentStarted = true,
+            tournamentOpponentsCorrect = true,
+            tournamentTransitions = TournamentProgression.RoundCount - 1,
+            tournamentRoundsCompleted = TournamentProgression.RoundCount,
+            tournamentMedalsEarned = FireChampionModeFlowQaResult.ExpectedTournamentMedals(),
+            tournamentWinsEarned = TournamentProgression.RoundCount,
+            tournamentChampionRecorded = true,
+            tournamentRunCleared = true,
+            tournamentReturnedToMenu = true,
+            profileSaveSuppressed = true,
+            profileFilesUnchanged = true,
+            profileMemoryRestored = true,
+            finiteState = true,
+            finalMainMenu = true
+        };
+        result.FinalizeAssessment();
+        string report = FireChampionModeFlowQa.ReportText(result);
+        Require(errors, result.Passed, "Mode flow QA check failed: complete all-mode result should pass. " + result.failure);
+        Require(errors, report.Contains("passed=true"), "Mode flow QA check failed: report should include passed=true.");
+        Require(errors, report.Contains("tutorialCompleted=true"), "Mode flow QA check failed: report should confirm tutorial completion.");
+        Require(errors, report.Contains("practiceTimelineRecorded=true"), "Mode flow QA check failed: report should confirm practice timeline coverage.");
+        Require(errors, report.Contains("tournamentRoundsCompleted=" + TournamentProgression.RoundCount), "Mode flow QA check failed: report should confirm every tournament round.");
+        Require(errors, report.Contains("profileFilesUnchanged=true"), "Mode flow QA check failed: report should confirm profile file isolation.");
+
+        FireChampionModeFlowQaResult tutorialOnly = new FireChampionModeFlowQaResult
+        {
+            scope = FireChampionModeFlowScope.Tutorial,
+            tutorialModeStarted = true,
+            tutorialMoveJump = true,
+            tutorialServe = true,
+            tutorialFlatHit = true,
+            tutorialSmash = true,
+            tutorialSkill = true,
+            tutorialCompleted = true,
+            profileSaveSuppressed = true,
+            profileFilesUnchanged = true,
+            profileMemoryRestored = true,
+            finiteState = true,
+            finalMainMenu = true
+        };
+        tutorialOnly.FinalizeAssessment();
+        Require(errors, tutorialOnly.Passed, "Mode flow QA check failed: tutorial-only result should not require practice or tournament gates. " + tutorialOnly.failure);
+
+        tutorialOnly.tutorialSmash = false;
+        tutorialOnly.FinalizeAssessment();
+        Require(errors,
+            !tutorialOnly.Passed && tutorialOnly.failure.Contains("tutorial"),
+            "Mode flow QA check failed: missing tutorial smash completion should fail assessment.");
+        Debug.Log("Fire Champion mode flow QA validation passed.");
+    }
+
+    private static void ValidateNetworkPlayerFlowQa(List<string> errors)
+    {
+        FireChampionNetworkPlayerFlowQaResult host = CreateNetworkPlayerFlowFixture(FireChampionNetworkPlayerQaRole.Host);
+        host.remoteDisconnectDetected = true;
+        host.FinalizeAssessment();
+        string hostReport = FireChampionNetworkPlayerFlowQa.ReportText(host);
+        Require(errors, host.Passed, "Network Player flow QA check failed: complete host fixture should pass. " + host.failure);
+        Require(errors, hostReport.Contains("passed=true"), "Network Player flow QA check failed: host report should include passed=true.");
+        Require(errors, hostReport.Contains("receivedInputs=120"), "Network Player flow QA check failed: host report should expose received input traffic.");
+        Require(errors, hostReport.Contains("remoteDisconnectDetected=true"), "Network Player flow QA check failed: host report should expose remote disconnect cleanup.");
+
+        FireChampionNetworkPlayerFlowQaResult client = CreateNetworkPlayerFlowFixture(FireChampionNetworkPlayerQaRole.Client);
+        client.FinalizeAssessment();
+        string clientReport = FireChampionNetworkPlayerFlowQa.ReportText(client);
+        Require(errors, client.Passed, "Network Player flow QA check failed: complete client fixture should pass without the host-only remote-disconnect gate. " + client.failure);
+        Require(errors, clientReport.Contains("sentInputs=120"), "Network Player flow QA check failed: client report should expose sent input traffic.");
+        Require(errors, clientReport.Contains("receivedSnapshots=80"), "Network Player flow QA check failed: client report should expose received snapshot traffic.");
+
+        FireChampionNetworkPlayerFlowQaResult missingDisconnect = CreateNetworkPlayerFlowFixture(FireChampionNetworkPlayerQaRole.Host);
+        missingDisconnect.FinalizeAssessment();
+        Require(errors,
+            !missingDisconnect.Passed && missingDisconnect.failure.Contains("remote-disconnect"),
+            "Network Player flow QA check failed: a host without remote disconnect evidence should fail.");
+        Require(errors,
+            FireChampionNetworkPlayerFlowQa.IsPathOnFDrive("F:/FireChampionRecords/network-host.txt")
+                && !FireChampionNetworkPlayerFlowQa.IsPathOnFDrive("C:/Temp/network-host.txt"),
+            "Network Player flow QA check failed: F-drive path containment should reject C-drive reports.");
+        Debug.Log("Fire Champion network Player flow QA validation passed.");
+    }
+
+    private static FireChampionNetworkPlayerFlowQaResult CreateNetworkPlayerFlowFixture(FireChampionNetworkPlayerQaRole role)
+    {
+        bool host = role == FireChampionNetworkPlayerQaRole.Host;
+        return new FireChampionNetworkPlayerFlowQaResult
+        {
+            role = role,
+            connected = true,
+            correctMode = true,
+            inputTraffic = true,
+            snapshotTraffic = true,
+            localSnapshotsWithinEnvelope = true,
+            roundTripObserved = true,
+            scoreAdvanced = true,
+            summaryReached = true,
+            terminalStateSynchronized = true,
+            disconnectCleanup = true,
+            profileSaveSuppressed = true,
+            profileFilesUnchanged = true,
+            pathsOnFDrive = true,
+            finiteState = true,
+            leftScore = 7,
+            rightScore = 0,
+            leftGames = 1,
+            rightGames = 0,
+            sentInputs = host ? 0 : 120,
+            sentSnapshots = host ? 80 : 0,
+            receivedInputs = host ? 120 : 0,
+            receivedSnapshots = host ? 0 : 80,
+            sentPings = 3,
+            receivedPongs = 3,
+            malformedPackets = 0,
+            lastRoundTripMs = 1.25,
+            profilePath = "F:/FireChampionRecords/fire_champion_profile.json",
+            reportPath = host
+                ? "F:/FireChampionRecords/network-host.txt"
+                : "F:/FireChampionRecords/network-client.txt"
+        };
     }
 
     private static ProfileData CreateProfilePersistenceFixture()
@@ -1088,6 +2079,54 @@ public static class FireChampionProjectValidator
             && loaded.practiceBestCleanStreak == 5;
     }
 
+    private static void ValidatePlayerShotInput(List<string> errors)
+    {
+        GameInput dropInput = FireChampionInputMapper.BuildInput(false, false, false, true, false, true, false, false);
+        Require(errors,
+            dropInput.vertical == -1 && dropInput.swingPressed && dropInput.dropIntent,
+            "Player shot input check failed: down + swing should request a drop.");
+
+        GameInput downOnly = FireChampionInputMapper.BuildInput(false, false, false, true, false, false, false, false);
+        Require(errors,
+            downOnly.vertical == -1 && !downOnly.dropIntent,
+            "Player shot input check failed: holding down without a swing should not request a drop.");
+
+        GameInput flatInput = FireChampionInputMapper.BuildInput(false, false, false, false, false, true, false, false);
+        Require(errors,
+            flatInput.swingPressed && !flatInput.dropIntent,
+            "Player shot input check failed: a neutral swing should stay flat.");
+
+        BalanceShotTuning tuning = new BalanceShotTuning();
+        Require(errors,
+            FireChampionShotSelector.Resolve(dropInput, "CORE", true, false, false, tuning.smashInputHeight - 0.01f, tuning) == ShotType.Drop,
+            "Player shot selection check failed: down + swing below smash height should resolve to a drop.");
+        Require(errors,
+            FireChampionShotSelector.Resolve(dropInput, "CORE", true, false, false, tuning.smashInputHeight + 0.01f, tuning) == ShotType.Smash,
+            "Player shot selection check failed: down + swing above smash height should preserve smash behavior.");
+        Require(errors,
+            FireChampionShotSelector.Resolve(new GameInput { swingPressed = true, dropIntent = true }, "TRICK", true, false, false, tuning.smashInputHeight + 1.0f, tuning) == ShotType.Drop,
+            "Player shot selection check failed: an explicit neutral drop intent should resolve to a drop.");
+
+        GameInput decodedDrop = GameInput.Decode(dropInput.Encode());
+        Require(errors,
+            decodedDrop.vertical == -1 && decodedDrop.swingPressed && decodedDrop.dropIntent,
+            "Player shot network check failed: drop intent should survive input encoding.");
+
+        BalanceSwingTuning swingTuning = new BalanceSwingTuning();
+        FireChampionInputPulseBuffer pulse = new FireChampionInputPulseBuffer();
+        GameInput pulsedDrop = pulse.Apply(dropInput, 0.01f, swingTuning);
+        pulsedDrop = pulse.Apply(new GameInput(), 0.01f, swingTuning);
+        Require(errors,
+            pulsedDrop.swingPressed && pulsedDrop.dropIntent,
+            "Player shot network check failed: the swing pulse dropped its short-drop intent.");
+        pulsedDrop = pulse.Apply(new GameInput(), 1.0f, swingTuning);
+        Require(errors,
+            !pulsedDrop.swingPressed && !pulsedDrop.dropIntent,
+            "Player shot network check failed: the short-drop intent outlived its swing pulse.");
+
+        Debug.Log("Fire Champion player shot input validation passed.");
+    }
+
     private static void ValidateAiController(List<string> errors)
     {
         FireChampionBalanceConfig balance = FireChampionBalanceConfig.CreateDefault();
@@ -1135,39 +2174,94 @@ public static class FireChampionProjectValidator
 
         Require(errors, tuning.habitMinimumSamples >= 9 && tuning.habitThreshold > 1.0f / 3.0f, "AI habit check failed: adaptation needs a reliable sample floor and meaningful dominance threshold.");
         Require(errors, tuning.habitRecentWindowSamples >= tuning.habitMinimumSamples, "AI habit check failed: recent window should hold at least the reliable sample floor.");
+        Require(errors, tuning.dropRatioThreshold > 0.25f && tuning.dropCounterOffset > 0.0f, "AI drop-habit check failed: threshold and front-court offset must be data-driven positive values.");
         ProfileData oneSample = new ProfileData();
         oneSample.RecordHumanShot(true, ShotType.High);
         ProfileData balancedHabits = new ProfileData();
         ProfileData dominantHabits = new ProfileData();
+        ProfileData dominantDropHabits = new ProfileData();
+        ProfileData mixedSmashHabits = new ProfileData();
+        ProfileData tiedHighSmashHabits = new ProfileData();
         for (int i = 0; i < 3; i++)
         {
             balancedHabits.RecordHumanShot(true, ShotType.High);
             balancedHabits.RecordHumanShot(true, ShotType.Flat);
             balancedHabits.RecordHumanShot(true, ShotType.Smash);
+            balancedHabits.RecordHumanShot(true, ShotType.Drop);
         }
-        for (int i = 0; i < 7; i++) dominantHabits.RecordHumanShot(true, ShotType.High);
+        for (int i = 0; i < 8; i++) dominantHabits.RecordHumanShot(true, ShotType.High);
         dominantHabits.RecordHumanShot(true, ShotType.Flat);
         dominantHabits.RecordHumanShot(true, ShotType.Smash);
+        dominantHabits.RecordHumanShot(true, ShotType.Drop);
+        for (int i = 0; i < 8; i++) dominantDropHabits.RecordHumanShot(true, ShotType.Drop);
+        dominantDropHabits.RecordHumanShot(true, ShotType.High);
+        dominantDropHabits.RecordHumanShot(true, ShotType.Flat);
+        dominantDropHabits.RecordHumanShot(true, ShotType.Smash);
+        for (int i = 0; i < 5; i++) mixedSmashHabits.RecordHumanShot(true, ShotType.High);
+        for (int i = 0; i < 4; i++) mixedSmashHabits.RecordHumanShot(true, ShotType.Smash);
+        mixedSmashHabits.RecordHumanShot(true, ShotType.Flat);
+        for (int i = 0; i < 5; i++) tiedHighSmashHabits.RecordHumanShot(true, ShotType.High);
+        for (int i = 0; i < 5; i++) tiedHighSmashHabits.RecordHumanShot(true, ShotType.Smash);
 
         float emptyTarget = AiTargetForProfile(tuning, balance, new ProfileData());
         float oneSampleTarget = AiTargetForProfile(tuning, balance, oneSample);
         float balancedTarget = AiTargetForProfile(tuning, balance, balancedHabits);
         float dominantTarget = AiTargetForProfile(tuning, balance, dominantHabits);
+        float dominantDropTarget = AiTargetForProfile(tuning, balance, dominantDropHabits);
+        float leftDominantDropTarget = AiTargetForProfile(tuning, balance, dominantDropHabits, Side.Left);
+        float leftEmptyTarget = AiTargetForProfile(tuning, balance, new ProfileData(), Side.Left);
+        float mixedSmashTarget = AiTargetForProfile(tuning, balance, mixedSmashHabits);
         Require(errors, Mathf.Abs(oneSampleTarget - emptyTarget) < 0.001f, "AI habit check failed: one sample should not shift positioning.");
         Require(errors, Mathf.Abs(balancedTarget - emptyTarget) < 0.001f, "AI habit check failed: balanced habits should not shift positioning.");
         Require(errors, dominantTarget > emptyTarget + tuning.habitOffset * 0.9f, "AI habit check failed: clear dominant habit should shift positioning.");
+        Require(errors, dominantDropTarget < emptyTarget - tuning.dropCounterOffset * 0.9f, "AI drop-habit check failed: right-side AI should move toward the net for a dominant drop habit.");
+        Require(errors, leftDominantDropTarget > leftEmptyTarget + tuning.dropCounterOffset * 0.9f, "AI drop-habit check failed: left-side controller target should move toward the net after clamp.");
+        Require(errors, mixedSmashTarget > emptyTarget + (tuning.habitOffset + tuning.smashCounterOffset) * 0.9f, "AI habit regression check failed: a significant secondary smash habit should retain the original stacked back-court response.");
+        Require(errors, FireChampionAiHabitCounter.Resolve(oneSample, tuning, oneSample.RecentAiSamples()) == FireChampionAiHabitCounterKind.None, "AI habit check failed: unreliable history should not select a counter.");
+        Require(errors, FireChampionAiHabitCounter.Resolve(balancedHabits, tuning, balancedHabits.RecentAiSamples()) == FireChampionAiHabitCounterKind.None, "AI habit check failed: balanced history should not select a counter.");
+        Require(errors, FireChampionAiHabitCounter.Resolve(dominantDropHabits, tuning, dominantDropHabits.RecentAiSamples()) == FireChampionAiHabitCounterKind.Drop, "AI drop-habit check failed: dominant drop history should select the drop counter.");
+        Require(errors, FireChampionAiHabitCounter.Resolve(mixedSmashHabits, tuning, mixedSmashHabits.RecentAiSamples()) == FireChampionAiHabitCounterKind.Smash, "AI habit regression check failed: mixed high/smash history should preserve the smash stacking branch.");
+        Require(errors, FireChampionAiHabitCounter.Resolve(tiedHighSmashHabits, tuning, tiedHighSmashHabits.RecentAiSamples()) == FireChampionAiHabitCounterKind.Smash, "AI habit regression check failed: tied H/S history should preserve the previous smash counter.");
+        Require(errors, FireChampionAiHabitCounter.AdjustTargetX(FireChampionAiHabitCounterKind.Drop, tuning, Side.Left, -5.0f) > -5.0f, "AI drop-habit check failed: left-side AI should move toward the net.");
+        Require(errors, FireChampionAiHabitCounter.BannerText(FireChampionAiHabitCounterKind.Drop).Contains("短吊"), "AI drop-habit check failed: player feedback should explain the active counter.");
+
+        ProfileData exactMinimumHabits = new ProfileData();
+        for (int i = 0; i < tuning.habitMinimumSamples; i++) exactMinimumHabits.RecordHumanShot(true, ShotType.High);
+        Require(errors, FireChampionAiHabitCounter.Resolve(exactMinimumHabits, tuning, exactMinimumHabits.RecentAiSamples()) == FireChampionAiHabitCounterKind.High, "AI habit boundary check failed: exactly the minimum reliable sample count should enable a clear habit.");
+        ProfileData exactThresholdHabits = new ProfileData { aiRecentShotHistory = "HHHHHHHHHFFFFSSSSDDD" };
+        exactThresholdHabits.NormalizeAiMemory(tuning.habitRecentWindowSamples);
+        Require(errors, Mathf.Abs(exactThresholdHabits.aiHighRatio - tuning.habitThreshold) < 0.001f && FireChampionAiHabitCounter.Resolve(exactThresholdHabits, tuning, exactThresholdHabits.RecentAiSamples()) == FireChampionAiHabitCounterKind.None, "AI habit boundary check failed: a ratio exactly at the dominance threshold should remain inactive.");
 
         int originalDropSamples = balancedHabits.TotalAiSamples();
-        int originalRecentDropSamples = balancedHabits.RecentAiSamples();
+        int originalHighSamples = balancedHabits.aiHighSamples;
+        int originalFlatSamples = balancedHabits.aiFlatSamples;
+        int originalSmashSamples = balancedHabits.aiSmashSamples;
+        int originalDropLifetime = balancedHabits.aiDropSamples;
         balancedHabits.RecordHumanShot(true, ShotType.Drop);
-        Require(errors, balancedHabits.TotalAiSamples() == originalDropSamples, "AI habit check failed: drop shots should not be misclassified as flat shots.");
-        Require(errors, balancedHabits.RecentAiSamples() == originalRecentDropSamples, "AI habit check failed: unsupported drops should not enter recent memory.");
+        Require(errors, balancedHabits.TotalAiSamples() == originalDropSamples + 1, "AI drop-habit check failed: drop shot should enter lifetime memory.");
+        Require(errors, balancedHabits.aiDropSamples == originalDropLifetime + 1 && balancedHabits.aiHighSamples == originalHighSamples && balancedHabits.aiFlatSamples == originalFlatSamples && balancedHabits.aiSmashSamples == originalSmashSamples, "AI drop-habit check failed: drop shot was misclassified.");
+        Require(errors, balancedHabits.aiRecentShotHistory.EndsWith("D") && balancedHabits.RecentAiSamples() == originalDropSamples + 1, "AI drop-habit check failed: recent history should retain D.");
+        Require(errors, Mathf.Abs(balancedHabits.aiHighRatio + balancedHabits.aiFlatRatio + balancedHabits.aiSmashRatio + balancedHabits.aiDropRatio - 1.0f) < 0.001f, "AI drop-habit check failed: four recent ratios should sum to one.");
 
         ProfileData changedHabits = new ProfileData();
         for (int i = 0; i < tuning.habitRecentWindowSamples; i++) changedHabits.RecordHumanShot(true, ShotType.High, tuning.habitRecentWindowSamples);
-        for (int i = 0; i < tuning.habitRecentWindowSamples; i++) changedHabits.RecordHumanShot(true, ShotType.Smash, tuning.habitRecentWindowSamples);
+        for (int i = 0; i < tuning.habitRecentWindowSamples; i++) changedHabits.RecordHumanShot(true, ShotType.Drop, tuning.habitRecentWindowSamples);
         Require(errors, changedHabits.TotalAiSamples() == tuning.habitRecentWindowSamples * 2, "AI recent-memory check failed: lifetime history should retain both playstyles.");
-        Require(errors, changedHabits.RecentAiSamples() == tuning.habitRecentWindowSamples && changedHabits.aiSmashRatio > 0.999f && changedHabits.aiHighRatio < 0.001f, "AI recent-memory check failed: adaptation should follow the latest full playstyle window.");
+        Require(errors, changedHabits.RecentAiSamples() == tuning.habitRecentWindowSamples && changedHabits.aiDropRatio > 0.999f && changedHabits.aiHighRatio < 0.001f, "AI recent-memory check failed: adaptation should follow the latest full drop playstyle window.");
+        Require(errors, FireChampionAiHabitCounter.Resolve(changedHabits, tuning, changedHabits.RecentAiSamples()) == FireChampionAiHabitCounterKind.Drop, "AI recent-memory check failed: latest drop window should activate front-court counterplay.");
+        for (int i = 0; i < tuning.habitRecentWindowSamples; i++) changedHabits.RecordHumanShot(true, ShotType.High, tuning.habitRecentWindowSamples);
+        Require(errors, changedHabits.aiHighRatio > 0.999f && changedHabits.aiDropRatio < 0.001f && FireChampionAiHabitCounter.Resolve(changedHabits, tuning, changedHabits.RecentAiSamples()) == FireChampionAiHabitCounterKind.High, "AI recent-memory check failed: replacing the drop window should remove drop counterplay.");
+
+        ProfileData legacyHabits = new ProfileData { aiHighSamples = 4, aiFlatSamples = 3, aiSmashSamples = 2, aiRecentShotHistory = "" };
+        legacyHabits.NormalizeAiMemory(tuning.habitRecentWindowSamples);
+        Require(errors, legacyHabits.TotalAiSamples() == 9 && legacyHabits.RecentAiSamples() == 9 && legacyHabits.aiDropSamples == 0 && legacyHabits.aiDropRatio == 0.0f && legacyHabits.aiRecentShotHistory.IndexOf('D') < 0, "AI legacy-memory check failed: H/F/S migration should not invent drop history.");
+        Require(errors, Mathf.Abs(legacyHabits.aiHighRatio - 4.0f / 9.0f) < 0.001f && Mathf.Abs(legacyHabits.aiFlatRatio - 3.0f / 9.0f) < 0.001f && Mathf.Abs(legacyHabits.aiSmashRatio - 2.0f / 9.0f) < 0.001f, "AI legacy-memory check failed: original H/F/S proportions changed.");
+
+        ProfileData sanitizedHabits = new ProfileData { aiRecentShotHistory = "h?dFs" };
+        sanitizedHabits.NormalizeAiMemory(tuning.habitRecentWindowSamples);
+        Require(errors, sanitizedHabits.aiRecentShotHistory == "HDFS" && sanitizedHabits.RecentAiSamples() == 4, "AI recent-memory check failed: lowercase supported codes should normalize and invalid codes should be removed.");
+        dominantDropHabits.ResetAiMemory();
+        Require(errors, dominantDropHabits.TotalAiSamples() == 0 && dominantDropHabits.RecentAiSamples() == 0 && dominantDropHabits.aiDropRatio == 0.0f, "AI drop-habit check failed: reset should clear drop memory.");
         Require(errors, !FireChampionAiController.ShouldRecordHumanShot(GameMode.Tutorial, Side.Left), "AI habit check failed: tutorial shots should not enter competitive memory.");
         Require(errors, FireChampionAiController.ShouldRecordHumanShot(GameMode.QuickAi, Side.Left), "AI habit check failed: primary-player quick-match shots should be recorded.");
 
@@ -1213,8 +2307,16 @@ public static class FireChampionProjectValidator
 
     private static float AiTargetForProfile(BalanceAi tuning, FireChampionBalanceConfig balance, ProfileData profile)
     {
-        PlayerActor ai = new PlayerActor(Side.Right, 0, 3.0f) { aiDifficulty = 1.0f, aiThinkTimer = 0.0f };
-        PlayerActor opponent = new PlayerActor(Side.Left, 0, -3.0f);
+        return AiTargetForProfile(tuning, balance, profile, Side.Right);
+    }
+
+    private static float AiTargetForProfile(BalanceAi tuning, FireChampionBalanceConfig balance, ProfileData profile, Side side)
+    {
+        UnityEngine.Random.State randomState = UnityEngine.Random.state;
+        UnityEngine.Random.InitState(49173);
+        bool aiOnRight = side == Side.Right;
+        PlayerActor ai = new PlayerActor(side, 0, aiOnRight ? 3.0f : -3.0f) { aiDifficulty = 1.0f, aiThinkTimer = 0.0f };
+        PlayerActor opponent = new PlayerActor(aiOnRight ? Side.Left : Side.Right, 0, aiOnRight ? -3.0f : 3.0f);
         FireChampionAiContext context = new FireChampionAiContext
         {
             tuning = tuning,
@@ -1222,7 +2324,7 @@ public static class FireChampionProjectValidator
             rules = RulesetConfig.Standard(),
             character = balance.CreateCharacterRoster()[0],
             profile = profile,
-            shuttle = new ShuttleState { position = new Vector2(-3.0f, 1.0f), velocity = new Vector2(-1.0f, 0.0f) },
+            shuttle = new ShuttleState { position = new Vector2(aiOnRight ? -3.0f : 3.0f, 1.0f), velocity = new Vector2(aiOnRight ? -1.0f : 1.0f, 0.0f) },
             racketPosition = new Vector2(ai.x, 1.2f),
             courtWind = Vector2.zero,
             gravity = -9.4f,
@@ -1232,8 +2334,15 @@ public static class FireChampionProjectValidator
             bannerTimer = 1.0f,
             deltaTime = 0.016f
         };
-        FireChampionAiController.BuildInput(ai, opponent, context);
-        return ai.aiTargetX;
+        try
+        {
+            FireChampionAiController.BuildInput(ai, opponent, context);
+            return ai.aiTargetX;
+        }
+        finally
+        {
+            UnityEngine.Random.state = randomState;
+        }
     }
 
     private static int AiOpportunityResultAtFrameRate(FireChampionBalanceConfig balance, int framesPerSecond, int seed)
@@ -1365,6 +2474,8 @@ public static class FireChampionProjectValidator
         Require(errors, report.swingDecisions >= expectedCharacterCourts, "AI simulation check failed: reachable incoming shots should create swing decisions.");
         Require(errors, report.jumpDecisions >= expectedCharacterCourts, "AI simulation check failed: high incoming shots should create jump decisions.");
         Require(errors, report.tacticalDropDecisions >= Mathf.Max(1, expectedCharacterCourts / 2), "AI simulation check failed: role-weighted deep-opponent scenarios should retain broad tactical drop coverage.");
+        Require(errors, report.smashHabitCounterDecisions >= expectedCharacterCourts, "AI simulation check failed: every character/court combination should retain the smash-habit counter.");
+        Require(errors, report.dropHabitCounterDecisions >= expectedCharacterCourts, "AI simulation check failed: every character/court combination should counter a learned drop habit.");
         Require(errors, report.skillDecisions >= expectedCharacterCourts, "AI simulation check failed: skill-ready incoming-threat scenarios should create skill decisions.");
         Require(errors, report.skillHoldDecisions >= expectedCharacterCourts, "AI simulation check failed: empowered high-shot scenarios should hold skill.");
         Require(errors, report.adaptationBannerDecisions >= expectedCharacterCourts, "AI simulation check failed: learned-habit scenarios should trigger adaptation banner decisions.");
@@ -1642,6 +2753,26 @@ public static class FireChampionProjectValidator
         Require(errors, !layout.scorePanel.Overlaps(layout.rightEnergyPanel), "HUD renderer check failed: score panel should not overlap right energy panel at " + width + " width.");
         Require(errors, layout.narrowHud == (width < 1120.0f), "HUD renderer check failed: narrow HUD breakpoint mismatch at " + width + " width.");
 
+        Rect leftName = FireChampionHudRenderer.PlayerNameRect(layout.scorePanel, true);
+        Rect rightName = FireChampionHudRenderer.PlayerNameRect(layout.scorePanel, false);
+        Rect scoreText = FireChampionHudRenderer.ScoreTextRect(layout.scorePanel);
+        Rect modeText = FireChampionHudRenderer.ModeTextRect(layout.scorePanel);
+        Rect[] scoreTexts = { leftName, rightName, scoreText, modeText };
+        for (int textIndex = 0; textIndex < scoreTexts.Length; textIndex++)
+        {
+            Rect textRect = scoreTexts[textIndex];
+            Require(
+                errors,
+                textRect.xMin >= layout.scorePanel.xMin && textRect.xMax <= layout.scorePanel.xMax &&
+                textRect.yMin >= layout.scorePanel.yMin && textRect.yMax <= layout.scorePanel.yMax,
+                "HUD renderer check failed: score text should stay inside its panel at " + width + " width.");
+        }
+        Require(errors, !leftName.Overlaps(scoreText), "HUD renderer check failed: left name should not overlap score text at " + width + " width.");
+        Require(errors, !rightName.Overlaps(scoreText), "HUD renderer check failed: right name should not overlap score text at " + width + " width.");
+        Require(errors, !leftName.Overlaps(modeText), "HUD renderer check failed: left name should not overlap mode text at " + width + " width.");
+        Require(errors, !rightName.Overlaps(modeText), "HUD renderer check failed: right name should not overlap mode text at " + width + " width.");
+        Require(errors, !scoreText.Overlaps(modeText), "HUD renderer check failed: score should not overlap mode text at " + width + " width.");
+
         Rect[] energyPanels = { layout.leftEnergyPanel, layout.rightEnergyPanel };
         for (int panelIndex = 0; panelIndex < energyPanels.Length; panelIndex++)
         {
@@ -1738,11 +2869,128 @@ public static class FireChampionProjectValidator
         Debug.Log("Fire Champion summary renderer validation passed.");
     }
 
+    private static void ValidateNetworkResiliencePolicy(List<string> errors)
+    {
+        DateTime connected = new DateTime(638500000000000000L, DateTimeKind.Utc);
+        DateTime lastReceived = connected.AddSeconds(4.0);
+        TimeSpan timeout = TimeSpan.FromSeconds(6.0);
+        Require(errors,
+            !FireChampionNetworkHealth.HasTimedOut(connected, DateTime.MinValue, connected.AddSeconds(5.9), timeout),
+            "Network health check failed: a live connection timed out early.");
+        Require(errors,
+            FireChampionNetworkHealth.HasTimedOut(connected, DateTime.MinValue, connected.AddSeconds(6.0), timeout),
+            "Network health check failed: initial silence was not detected.");
+        Require(errors,
+            !FireChampionNetworkHealth.HasTimedOut(connected, lastReceived, connected.AddSeconds(9.9), timeout)
+                && FireChampionNetworkHealth.HasTimedOut(connected, lastReceived, connected.AddSeconds(10.0), timeout),
+            "Network health check failed: the last valid packet did not refresh the timeout anchor.");
+
+        GameInput validInput;
+        GameInput invalidInput;
+        Require(errors,
+            FireChampionNetworkProtocol.TryDecodeInput("1,-1,1,0,1,0,1", out validInput)
+                && validInput.horizontal == 1
+                && validInput.vertical == -1
+                && validInput.jumpPressed
+                && validInput.skillPressed
+                && validInput.dropIntent,
+            "Network protocol check failed: valid input was rejected.");
+        Require(errors,
+            !FireChampionNetworkProtocol.TryDecodeInput("2,0,1,0,1,0", out invalidInput)
+                && !FireChampionNetworkProtocol.TryDecodeInput("1,0,true,0,1,0", out invalidInput),
+            "Network protocol check failed: malformed input was accepted.");
+
+        string boundedLine;
+        using (StringReader exactReader = new StringReader(new string('x', FireChampionNetworkProtocol.MaximumPacketCharacters) + "\n"))
+        {
+            Require(errors,
+                FireChampionBoundedLineReader.ReadLine(exactReader, FireChampionNetworkProtocol.MaximumPacketCharacters, out boundedLine) == FireChampionBoundedLineStatus.Line
+                    && boundedLine.Length == FireChampionNetworkProtocol.MaximumPacketCharacters,
+                "Network protocol check failed: a line at the exact size limit should be readable.");
+        }
+
+        using (StringReader oversizedReader = new StringReader(new string('x', FireChampionNetworkProtocol.MaximumPacketCharacters + 1)))
+        {
+            Require(errors,
+                FireChampionBoundedLineReader.ReadLine(oversizedReader, FireChampionNetworkProtocol.MaximumPacketCharacters, out boundedLine) == FireChampionBoundedLineStatus.TooLong,
+                "Network protocol check failed: an oversized unterminated line should fail before unbounded buffering.");
+        }
+
+        GameSnapshot decodedSnapshot;
+        GameSnapshot validSnapshot = new GameSnapshot
+        {
+            server = 0,
+            leftFacing = 1,
+            rightFacing = -1,
+            pointsToWin = 7,
+            winBy = 2,
+            hardCap = 11,
+            bestOf = 1,
+            matchWinner = -1
+        };
+        Require(errors,
+            FireChampionNetworkProtocol.TryDecodeSnapshot(validSnapshot.Encode(), out decodedSnapshot),
+            "Network protocol check failed: valid snapshot was rejected.");
+        Require(errors,
+            !FireChampionNetworkProtocol.TryDecodeSnapshot("bad", out decodedSnapshot)
+                && !FireChampionNetworkProtocol.TryDecodeSnapshot("NaN|0|1|0|0|-1|0|0|0|0|0|0|0|0|0|0", out decodedSnapshot),
+            "Network protocol check failed: malformed or non-finite snapshot was accepted.");
+        validSnapshot.leftX = FireChampionNetworkProtocol.MaximumWorldX + 0.01f;
+        Require(errors,
+            !FireChampionNetworkProtocol.TryDecodeSnapshot(validSnapshot.Encode(), out decodedSnapshot),
+            "Network protocol check failed: an out-of-envelope world position was accepted.");
+        validSnapshot.leftX = 0.0f;
+        validSnapshot.leftEnergy = FireChampionNetworkProtocol.MaximumEnergy + 0.01f;
+        Require(errors,
+            !FireChampionNetworkProtocol.TryDecodeSnapshot(validSnapshot.Encode(), out decodedSnapshot),
+            "Network protocol check failed: out-of-envelope energy was accepted.");
+        validSnapshot.leftEnergy = 0.0f;
+        validSnapshot.leftFacing = 0;
+        Require(errors,
+            !FireChampionNetworkProtocol.TryDecodeSnapshot(validSnapshot.Encode(), out decodedSnapshot),
+            "Network protocol check failed: an invalid facing value was accepted.");
+        validSnapshot.leftFacing = 1;
+        validSnapshot.hardCap = FireChampionNetworkProtocol.MaximumRuleValue + 1;
+        Require(errors,
+            !FireChampionNetworkProtocol.TryDecodeSnapshot(validSnapshot.Encode(), out decodedSnapshot),
+            "Network protocol check failed: out-of-envelope rules were accepted.");
+
+        int pingId;
+        long sentTicks;
+        Require(errors,
+            FireChampionNetworkProtocol.TryDecodePing("7|638500000000000000", out pingId, out sentTicks)
+                && pingId == 7
+                && sentTicks == 638500000000000000L
+                && !FireChampionNetworkProtocol.TryDecodePing("bad|0", out pingId, out sentTicks),
+            "Network protocol check failed: strict ping parsing is incorrect.");
+        Require(errors,
+            FireChampionNetworkProtocol.IsOversized(new string('x', FireChampionNetworkProtocol.MaximumPacketCharacters + 1)),
+            "Network protocol check failed: oversized packet was not detected.");
+        Require(errors,
+            FireChampionOverlayRenderer.NetworkWaitingTitle(DirectIpConnectionPhase.Disconnected).Contains("中断")
+                && FireChampionOverlayRenderer.NetworkWaitingButtonLabel(DirectIpConnectionPhase.Disconnected).Contains("重连")
+                && FireChampionOverlayRenderer.NetworkWaitingTitle(DirectIpConnectionPhase.Waiting).Contains("等待"),
+            "Network recovery overlay check failed: connection phases are not communicated clearly.");
+        FireChampionPlayingOverlayLayout networkLayout = FireChampionLayout.PlayingOverlay(1280.0f, 720.0f);
+        Require(errors,
+            networkLayout.networkWaitingContent.height >= FireChampionOverlayRenderer.NetworkWaitingMinimumContentHeight,
+            "Network recovery overlay check failed: the content area is too short for diagnostics and the recovery button.");
+        Debug.Log("Fire Champion network resilience policy validation passed.");
+    }
+
     private static void ValidateNetworkLoopback(List<string> errors)
     {
         FireChampionNetworkLoopbackQaResult result = FireChampionNetworkLoopbackQa.Run();
         Require(errors, result.passed, "Network loopback check failed: " + result.BuildReport());
-        Require(errors, result.reconnectPassed && result.roundsCompleted == 2, "Network reconnect check failed: " + result.BuildReport());
+        Require(errors,
+            result.reconnectPassed && result.recoveryAfterFailurePassed && result.roundsCompleted == 3,
+            "Network reconnect check failed: " + result.BuildReport());
+        Require(errors,
+            result.malformedPacketsRejected
+                && result.malformedPacketsObserved >= 4
+                && result.remoteDisconnectDetected
+                && result.silenceTimeoutDetected,
+            "Network resilience check failed: " + result.BuildReport());
         Require(errors,
             result.hostDiagnostics != null
                 && result.clientDiagnostics != null

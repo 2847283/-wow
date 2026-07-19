@@ -6,7 +6,7 @@ Runtime loading keeps a default fallback so the prototype can still start if the
 
 - `characters`: role names, descriptions, play-style guidance, ability breakdowns, strengths, weaknesses, recommended player type, core stats, and visual silhouette tuning.
 - `rules`: match rules for quick play, tournament, practice, and tutorial.
-- `ai`: base AI difficulty plus prediction, movement, swing, tactical drop/lift/smash shot-choice, and skill-use behavior. Tactical fields let AI punish deep positioning with drops and net-hugging positioning with lifts without hardcoding those thresholds in C#.
+- `ai`: base AI difficulty plus prediction, movement, swing, tactical drop/lift/smash shot-choice, skill-use behavior, and recent high/flat/smash/drop habit counters. `habitMinimumSamples`, `habitRecentWindowSamples`, and `habitThreshold` gate adaptation; the per-type ratio thresholds and counter offsets control readable positioning responses without granting hidden speed, reach, or hit-rate bonuses.
 - `network`: direct-IP default port, lobby slider ranges, and diagnostics ping timing.
 - `gameplay.court`: court physics, gravity, shuttle drag, net size, prediction step, and player bounds.
 - `gameplay.practice`: free-practice ball-speed and energy slider defaults/ranges, plus recent-shot timeline capacity.

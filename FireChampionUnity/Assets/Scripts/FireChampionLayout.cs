@@ -17,6 +17,7 @@ public struct FireChampionPlayingOverlayLayout
     public Rect practiceContent;
     public Rect tutorialPanel;
     public Rect tutorialContent;
+    public Rect tutorialActions;
     public Rect tournamentPanel;
     public Rect tournamentContent;
     public Rect networkDiagnosticsPanel;
@@ -131,10 +132,19 @@ public static class FireChampionLayout
         layout.practiceContent = Inset(layout.practicePanel, 20.0f, 16.0f, 18.0f, 16.0f);
 
         float tutorialWidth = Mathf.Min(650.0f, safeWidth - OverlayMargin * 2.0f);
-        float tutorialHeight = Mathf.Min(286.0f, safeHeight - 160.0f);
+        float tutorialHeight = Mathf.Min(320.0f, safeHeight - 160.0f);
         float tutorialY = Mathf.Clamp(safeHeight - tutorialHeight - 40.0f, 120.0f, safeHeight - tutorialHeight - 16.0f);
         layout.tutorialPanel = new Rect(OverlayMargin, tutorialY, tutorialWidth, tutorialHeight);
-        layout.tutorialContent = Inset(layout.tutorialPanel, 24.0f, 18.0f, 24.0f, 24.0f);
+        layout.tutorialContent = new Rect(
+            layout.tutorialPanel.x + 24.0f,
+            layout.tutorialPanel.y + 18.0f,
+            Mathf.Max(1.0f, layout.tutorialPanel.width - 48.0f),
+            Mathf.Max(1.0f, layout.tutorialPanel.height - 86.0f));
+        layout.tutorialActions = new Rect(
+            layout.tutorialPanel.x + 24.0f,
+            layout.tutorialPanel.yMax - 42.0f,
+            Mathf.Max(1.0f, layout.tutorialPanel.width - 48.0f),
+            32.0f);
 
         float tournamentWidth = Mathf.Min(380.0f, safeWidth - OverlayMargin * 2.0f);
         layout.tournamentPanel = new Rect(safeWidth - OverlayMargin - tournamentWidth, 106.0f, tournamentWidth, 228.0f);
@@ -144,7 +154,7 @@ public static class FireChampionLayout
         layout.networkDiagnosticsPanel = new Rect(safeWidth - OverlayMargin - diagnosticsWidth, 106.0f, diagnosticsWidth, 184.0f);
         layout.networkDiagnosticsContent = Inset(layout.networkDiagnosticsPanel, 22.0f, 16.0f, 20.0f, 14.0f);
 
-        layout.networkWaitingPanel = Centered(safeWidth, safeHeight * 0.5f - 115.0f, Mathf.Min(480.0f, safeWidth - OverlayMargin * 2.0f), 230.0f);
+        layout.networkWaitingPanel = Centered(safeWidth, safeHeight * 0.5f - 145.0f, Mathf.Min(480.0f, safeWidth - OverlayMargin * 2.0f), 290.0f);
         layout.networkWaitingContent = Inset(layout.networkWaitingPanel, 30.0f, 25.0f, 30.0f, 25.0f);
 
         layout.pausePanel = Centered(safeWidth, safeHeight * 0.5f - 120.0f, Mathf.Min(360.0f, safeWidth - OverlayMargin * 2.0f), 220.0f);
@@ -188,6 +198,11 @@ public static class FireChampionLayout
         RequireOverlay(report, overlay.bannerPanel, overlay.bannerLabel, width, height, "banner " + width + "x" + height);
         RequireOverlay(report, overlay.practicePanel, overlay.practiceContent, width, height, "practice " + width + "x" + height);
         RequireOverlay(report, overlay.tutorialPanel, overlay.tutorialContent, width, height, "tutorial " + width + "x" + height);
+        RequireOverlay(report, overlay.tutorialPanel, overlay.tutorialActions, width, height, "tutorial actions " + width + "x" + height);
+        if (overlay.tutorialContent.Overlaps(overlay.tutorialActions))
+        {
+            report.Fail("tutorial content and actions overlap at " + width + "x" + height);
+        }
         RequireOverlay(report, overlay.tournamentPanel, overlay.tournamentContent, width, height, "tournament " + width + "x" + height);
         RequireOverlay(report, overlay.networkDiagnosticsPanel, overlay.networkDiagnosticsContent, width, height, "network diagnostics " + width + "x" + height);
         RequireOverlay(report, overlay.networkWaitingPanel, overlay.networkWaitingContent, width, height, "network waiting " + width + "x" + height);

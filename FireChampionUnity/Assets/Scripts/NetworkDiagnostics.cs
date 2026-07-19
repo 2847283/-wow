@@ -22,6 +22,7 @@ public sealed class NetworkDiagnosticsSnapshot
     public int receivedSnapshots;
     public int receivedPings;
     public int receivedPongs;
+    public int malformedPackets;
     public double lastRoundTripMs;
     public double bestRoundTripMs;
     public double worstRoundTripMs;
@@ -42,6 +43,7 @@ public sealed class NetworkDiagnostics
     private int receivedSnapshots;
     private int receivedPings;
     private int receivedPongs;
+    private int malformedPackets;
     private double lastRoundTripMs = -1.0;
     private double bestRoundTripMs = -1.0;
     private double worstRoundTripMs = -1.0;
@@ -62,6 +64,7 @@ public sealed class NetworkDiagnostics
             receivedSnapshots = 0;
             receivedPings = 0;
             receivedPongs = 0;
+            malformedPackets = 0;
             lastRoundTripMs = -1.0;
             bestRoundTripMs = -1.0;
             worstRoundTripMs = -1.0;
@@ -110,6 +113,14 @@ public sealed class NetworkDiagnostics
         }
     }
 
+    public void MarkMalformed()
+    {
+        lock (sync)
+        {
+            malformedPackets++;
+        }
+    }
+
     public NetworkDiagnosticsSnapshot Capture()
     {
         lock (sync)
@@ -128,6 +139,7 @@ public sealed class NetworkDiagnostics
                 receivedSnapshots = receivedSnapshots,
                 receivedPings = receivedPings,
                 receivedPongs = receivedPongs,
+                malformedPackets = malformedPackets,
                 lastRoundTripMs = lastRoundTripMs,
                 bestRoundTripMs = bestRoundTripMs,
                 worstRoundTripMs = worstRoundTripMs
@@ -155,6 +167,7 @@ public sealed class NetworkDiagnostics
                 + "\n发送 输入/快照: " + sentInputs + "/" + sentSnapshots + " · 最近发送: " + lastSent
                 + "\n接收 输入/快照: " + receivedInputs + "/" + receivedSnapshots + " · 最近接收: " + lastReceived
                 + "\n延迟 RTT: " + roundTrip + " · 范围: " + roundTripRange + " · Ping/Pong: " + sentPings + "/" + receivedPongs
+                + "\n协议异常: " + malformedPackets
                 + warning;
         }
     }

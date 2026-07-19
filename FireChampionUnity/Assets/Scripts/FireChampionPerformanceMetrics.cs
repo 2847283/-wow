@@ -106,6 +106,7 @@ public sealed class FireChampionQaPerformanceResult
     public int screenHeight;
     public int targetFrameRate;
     public int vSyncCount;
+    public FireChampionProfilerRecorderSnapshot profilerRecorders;
     public string graphicsDevice = "";
     public string fullScreenMode = "";
     public string unityVersion = "";
@@ -115,6 +116,9 @@ public sealed class FireChampionQaPerformanceResult
     public bool finiteMetrics;
     public bool sampleEligible;
     public bool budgetPassed;
+    public bool profilerMainThreadEvidence;
+    public bool profilerMemoryEvidence;
+    public bool profilerRecorderEvidence;
     public bool passed;
     public string failure = "";
 
@@ -122,6 +126,7 @@ public sealed class FireChampionQaPerformanceResult
     {
         FireChampionFrameTimeMetrics safeMetrics = metrics ?? new FireChampionFrameTimeMetrics();
         int minimumFrames = Math.Max(30, (int)Math.Ceiling(targetDurationSeconds * 30.0));
+        int minimumRecorderSamples = Math.Max(30, (int)Math.Ceiling(minimumFrames * 0.9));
         double p95FrameMs = safeMetrics.Percentile(0.95);
         double p99FrameMs = safeMetrics.Percentile(0.99);
         int allowedSevereFrames = Math.Max(2, (int)Math.Ceiling(targetDurationSeconds * 0.2));
@@ -139,13 +144,18 @@ public sealed class FireChampionQaPerformanceResult
         budgetPassed = p95FrameMs <= 20.0
             && p99FrameMs <= 34.0
             && safeMetrics.SevereFrameCount <= allowedSevereFrames;
-        passed = durationReached && enoughFrames && finiteMetrics && sampleEligible && budgetPassed;
+        profilerMainThreadEvidence = profilerRecorders != null && profilerRecorders.MainThreadEvidence(minimumRecorderSamples);
+        profilerMemoryEvidence = profilerRecorders != null && profilerRecorders.MemoryEvidence(minimumRecorderSamples);
+        profilerRecorderEvidence = profilerMainThreadEvidence && profilerMemoryEvidence;
+        passed = durationReached && enoughFrames && finiteMetrics && sampleEligible && budgetPassed && profilerRecorderEvidence;
 
         if (!durationReached) failure = "Measurement duration was not reached.";
         else if (!enoughFrames) failure = "Fewer than 30 measured frames per second were observed.";
         else if (!finiteMetrics) failure = "Frame-time samples contained invalid values.";
         else if (!sampleEligible) failure = "Window focus or graphics context was insufficient for visible-rendering evidence.";
         else if (!budgetPassed) failure = "Frame-time percentile or severe-frame budget was exceeded.";
+        else if (!profilerMainThreadEvidence) failure = "Unity ProfilerRecorder did not provide sufficient main-thread timing samples.";
+        else if (!profilerMemoryEvidence) failure = "Unity ProfilerRecorder did not provide sufficient memory samples.";
         else failure = "";
     }
 
@@ -162,6 +172,9 @@ public sealed class FireChampionQaPerformanceResult
         Append(builder, "finiteMetrics", finiteMetrics);
         Append(builder, "sampleEligible", sampleEligible);
         Append(builder, "budgetPassed", budgetPassed);
+        Append(builder, "profilerMainThreadEvidence", profilerMainThreadEvidence);
+        Append(builder, "profilerMemoryEvidence", profilerMemoryEvidence);
+        Append(builder, "profilerRecorderEvidence", profilerRecorderEvidence);
         Append(builder, "warmupSeconds", warmupSeconds);
         Append(builder, "targetDurationSeconds", targetDurationSeconds);
         Append(builder, "measuredDurationSeconds", measuredDurationSeconds);
@@ -184,6 +197,10 @@ public sealed class FireChampionQaPerformanceResult
         Append(builder, "gcMemoryStartMb", gcMemoryStartMb);
         Append(builder, "gcMemoryEndMb", gcMemoryEndMb);
         Append(builder, "gcMemoryDeltaMb", gcMemoryEndMb - gcMemoryStartMb);
+        AppendProfilerRecorder(builder, "profilerMainThread", profilerRecorders == null ? null : profilerRecorders.mainThread, true);
+        AppendProfilerRecorder(builder, "profilerGcAllocatedInFrame", profilerRecorders == null ? null : profilerRecorders.gcAllocatedInFrame, false);
+        AppendProfilerRecorder(builder, "profilerGcUsedMemory", profilerRecorders == null ? null : profilerRecorders.gcUsedMemory, false);
+        AppendProfilerRecorder(builder, "profilerTotalUsedMemory", profilerRecorders == null ? null : profilerRecorders.totalUsedMemory, false);
         Append(builder, "screenWidth", screenWidth);
         Append(builder, "screenHeight", screenHeight);
         Append(builder, "targetFrameRate", targetFrameRate);
@@ -194,6 +211,33 @@ public sealed class FireChampionQaPerformanceResult
         builder.AppendLine("platform=" + platform);
         builder.AppendLine("failure=" + failure);
         return builder.ToString();
+    }
+
+    private static void AppendProfilerRecorder(StringBuilder builder, string prefix, FireChampionProfilerMetricSnapshot metric, bool includeMilliseconds)
+    {
+        FireChampionProfilerMetricSnapshot safe = metric ?? new FireChampionProfilerMetricSnapshot();
+        builder.AppendLine(prefix + "Category=" + safe.category);
+        builder.AppendLine(prefix + "Name=" + safe.name);
+        builder.AppendLine(prefix + "Unit=" + safe.unit);
+        Append(builder, prefix + "Valid", safe.valid);
+        Append(builder, prefix + "Running", safe.running);
+        Append(builder, prefix + "Samples", safe.samples);
+        Append(builder, prefix + "InvalidSamples", safe.invalidSamples);
+        Append(builder, prefix + "FirstRaw", safe.firstRaw);
+        Append(builder, prefix + "LastRaw", safe.lastRaw);
+        Append(builder, prefix + "AverageRaw", safe.averageRaw);
+        Append(builder, prefix + "MaxRaw", safe.maxRaw);
+        if (includeMilliseconds)
+        {
+            Append(builder, prefix + "AverageMs", safe.AverageMilliseconds);
+            Append(builder, prefix + "MaxMs", safe.MaxMilliseconds);
+        }
+        else
+        {
+            Append(builder, prefix + "LastMb", safe.LastMegabytes);
+            Append(builder, prefix + "MaxMb", safe.MaxMegabytes);
+        }
+        builder.AppendLine(prefix + "Failure=" + safe.failure);
     }
 
     private static bool IsFinite(double value)

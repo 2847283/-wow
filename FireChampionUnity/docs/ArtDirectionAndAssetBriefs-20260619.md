@@ -2,9 +2,9 @@
 
 ## Purpose
 
-The original target asks for a Unity 2D badminton game that should not remain a line-only prototype. The current game has procedural athletes, themed court logic, UI icons and badges, first-pass full-scene court backgrounds, first-pass character cutout PNGs, first-pass VFX sprites, and first-pass authored audio cues, but it still lacks full authored character animation spritesheets and final polish-grade art/audio.
+The original target asks for a Unity 2D badminton game that should not remain a line-only prototype. The current game has themed court logic, UI icons and badges, full-scene court backgrounds, first-pass VFX sprites and authored audio cues, a licensed bundled Chinese UI font, four approved role masters, and four integrated 4x4 character animation spritesheets. Higher-fidelity court plates, expanded VFX/character frames, and polish-grade audio remain optional future polish.
 
-This document defines the next art direction and asset briefs. It is intentionally prompt-ready but not generation-approved yet. Per the 2D asset workflow, image generation should start only after the user approves the relevant Asset Brief.
+This document preserves the art direction, production briefs, and implementation history. Asset Brief C completed its approval and integration gate on 2026-07-18; any replacement or expansion pass should receive a new approval rather than reusing the closed gate implicitly.
 
 ## Current Visual Direction
 
@@ -30,7 +30,7 @@ This document defines the next art direction and asset briefs. It is intentional
 
 1. Transparent VFX sprites: highest immediate value for feel, lowest gameplay risk. Initial project-owned PNG pass integrated on 2026-06-27.
 2. Full court background plates: high visual impact, no gameplay stat risk. Initial project-owned PNG pass integrated on 2026-06-27.
-3. Character cutout sprites or body-part atlas: high value, higher integration risk. Initial project-owned reference cutout PNG pass integrated on 2026-06-28.
+3. Character animation spritesheets: four approved masters and four normalized 4x4 sheets integrated on 2026-07-18; static cutouts and procedural bodies remain fallbacks.
 4. Authored audio: high feel value. Initial project-owned WAV pass integrated on 2026-06-27; later polish can replace these cues.
 
 ## Asset Brief A - VFX Sprite Pack
@@ -79,25 +79,34 @@ This document defines the next art direction and asset briefs. It is intentional
 ## Asset Brief C - Role Character Sprite Direction
 
 - Category: 2D character raster assets.
-- Subtype: Future cutout spritesheet or body-part atlas.
+- Subtype: Four side-view gameplay animation spritesheets, preceded by four clean master poses.
 - Game context: Four playable role identities: CORE, DASH, HEAVY, TRICK.
-- Use in game: Future replacement for procedural athlete drawing while preserving existing collision and movement.
-- Camera/view: Side-view readable player silhouettes.
-- Style: Stylized 2D sports character, clean body shapes, squash/stretch friendly, no thin stick-only limbs.
-- Canvas/size: Recommended first pass is one 512x512 transparent reference pose per role, not a full animation sheet yet.
+- Use in game: Provide the primary animated character presentation while preserving existing collision, movement, racket hit position, scoring, AI, and balance.
+- Camera/view: Full-body side view, facing right only; runtime horizontal mirroring supplies the opposite side.
+- Style: Stylized clean sports cartoon, readable adult-athlete silhouettes, solid limbs, simple expressive faces, squash/stretch friendly, no thin stick-only limbs.
+- Canvas/size:
+  - Master phase: one 512x512 transparent right-facing reference pose per role.
+  - Animation phase: one 1024x1024 transparent sheet per role, arranged as a fixed 4-column by 4-row grid.
+  - Every cell is 256x256 with a fixed foot anchor at `(128,232)`.
 - Background: Transparent.
 - Required content:
-  - CORE: balanced stance, white/silver uniform, calm all-rounder.
-  - DASH: forward lean, cyan accents, light running shoes, speed silhouette.
-  - HEAVY: broad stance, orange accents, heavier racket pose, powerful shoulders.
-  - TRICK: angled stance, violet accents, deceptive wrist/racket pose.
-- Animation/sheet details: Do not generate full gameplay sheet until one reference pose per role is approved.
-- Master/reference plan: Generate and approve one master pose per role before derived animation frames.
+  - CORE: balanced symmetrical stance, white/silver uniform, calm all-rounder silhouette.
+  - DASH: slim athletic build, forward lean, cyan/blue accents, lightweight shoes, quick-footwork silhouette.
+  - HEAVY: broad muscular build, orange/red accents, strong shoulders, planted power stance.
+  - TRICK: lean flexible build, violet/lavender accents, angled posture, deceptive wrist and stance.
+- Animation/sheet details:
+  - Row 0: idle, 4 looping frames at 6-8 FPS.
+  - Row 1: court footwork/movement, 4 looping frames at 10-12 FPS.
+  - Row 2: airborne sequence, 4 frames for takeoff, rise, apex, and fall.
+  - Row 3: swing/serve, 4 frames for ready, contact, follow-through, and recovery.
+  - Skill and ultimate presentation remain separate existing VFX overlays in the minimal pass.
+  - Keep a documented hand/racket socket consistent across frames. Recommended integration is a separate runtime racket layer so the visual contact point can match `RacketPosition` exactly.
+- Master/reference result: Four clean right-facing masters were approved, then normalized into role-specific 4x4 sheets without baked rackets, role icons, ground shadows, trails, or skill effects.
 - Palette/materials: Role accent colors, simple sport uniforms, no sponsor text.
-- Avoid: extra fingers/limbs, unreadable racket, tiny facial details, asymmetrical gear that complicates mirroring.
-- References: Role descriptions and ability differences in `fire_champion_balance.json`.
-- Output count: 4 reference PNGs first.
-- Defaults applied: Reference poses first because full spritesheets need an approved visual identity.
+- Avoid: extra fingers/limbs, cropped feet, unreadable hands, baked ground shadows, baked role icons, baked speed lines, baked skill effects, inconsistent body proportions, inconsistent pivots/sockets, photorealism, text, logos, and asymmetrical gear that complicates mirroring.
+- References: Current role cutouts plus role descriptions and ability differences in `fire_champion_balance.json`.
+- Output count: 4 approved master PNGs and 4 integrated animation-sheet PNGs.
+- Defaults applied: Adult human athletes, simple expressive faces, right-facing source art, separate runtime racket, and no gameplay-strength changes.
 
 ## Asset Brief D - Authored Audio Direction
 
@@ -121,9 +130,9 @@ This document defines the next art direction and asset briefs. It is intentional
 
 ## Approval Gate
 
-Before generating or importing assets:
+Asset Brief C's gate is closed: the user approved all four role images before sheet integration. For future replacement or expansion assets:
 
-- Choose one brief to start with. Recommended: Asset Brief A - VFX Sprite Pack.
+- Choose one brief to start with. Recommended current pass: Asset Brief C - Role Character Sprite Direction.
 - Confirm whether to proceed as written or revise style/size/file list.
 - After approval, write final image/audio prompts or source-search criteria.
 - Save all outputs under the planned `Assets/Resources/FireChampion/<category>` folder.
@@ -143,6 +152,12 @@ Asset Brief B now has a first in-project deterministic court-background pass. Th
 
 Asset Brief C now has a first in-project deterministic character cutout pass. Four transparent 512x512 PNGs were created under `Assets/Resources/FireChampion/Characters` and loaded through `FireChampionCharacterAssets`. The match renderer draws the selected role cutout as a visual body layer while keeping the existing procedural racket, limb, swing, skill, and fallback body drawing above it, so missing/replaced cutouts do not change collision, scoring, movement, AI, timing, or character stats.
 
-## Source-Only Verification Status
+## 2026-07-14 Font And 2026-07-18 Animation Note
 
-This document started as source-only planning work. As of 2026-06-28, Asset Brief A has a first implemented PNG pass, Asset Brief B has a first implemented court-background pass, Asset Brief C has a first implemented character cutout pass, and Asset Brief D has a first generated WAV pass. Full character animation spritesheets, final font/UI skin, and polish-grade audio remain future work. Unity validation/build is still required after any future asset import or code integration.
+The licensed Chinese UI-font pass is complete. Official `NotoSansSC-Regular.otf` and the SIL Open Font License 1.1 text are stored under `Assets/Resources/FireChampion/Fonts`; `FireChampionFontAssets` loads the font and warms the project-authored runtime glyph set before the first UI draw. Unity validation, 1.5-second Player captures, visible 30-second performance QA, and 60-second stability QA passed after integration.
+
+The animation audit found that the original role PNGs were unsliced whole textures with baked visual layers, while `FireChampionCharacterMotion` only transformed the complete image. Asset Brief C was updated to a fixed 4x4 sheet contract with explicit foot/socket anchors and a clean-master approval stage. On 2026-07-18, all four masters and normalized sheets were approved and integrated through `FireChampionCharacterAnimationAssets` and `FireChampionCharacterAnimator`; static cutouts and procedural bodies remain ordered fallbacks.
+
+## Current Verification Status
+
+This document started as source-only planning work. As of 2026-07-18, Asset Brief A has an integrated PNG pass, Asset Brief B has an integrated court-background pass, Asset Brief C has four approved masters plus four integrated 4x4 animation sheets, Asset Brief D has an integrated generated WAV pass, and the licensed Chinese UI-font pass is integrated. Unity validation, Windows build, visible role/state captures, performance QA, stability QA, local-PVP flow QA, and direct-IP loopback passed for the animation integration. Higher-fidelity courts, extra VFX frames, additional reaction/attack clips, and polish-grade audio remain optional future work.

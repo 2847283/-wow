@@ -7,6 +7,7 @@ public struct FireChampionWorldRenderContext
     public Texture2D courtSceneTexture;
     public Texture2D courtBackdropTexture;
     public FireChampionCharacterAssets characterAssets;
+    public FireChampionCharacterAnimationAssets characterAnimationAssets;
     public BalanceGameplay gameplay;
     public CharacterConfig[] roster;
     public CourtConfig[] courts;
@@ -155,6 +156,7 @@ public static class FireChampionMatchRenderer
         string code = character.code;
         float facing = player.facing >= 0 ? 1f : -1f;
         BalanceVisualTuning visuals = context.gameplay.visuals;
+        BalanceCharacterAnimationTuning animationTuning = visuals.characterAnimation ?? new BalanceCharacterAnimationTuning();
         float bodyScale = Mathf.Clamp(character.visualBodyScale, 0.72f, 1.35f);
         float limbScale = Mathf.Clamp(character.visualLimbScale, 0.72f, 1.35f);
         float headScale = Mathf.Clamp(character.visualHeadScale, 0.72f, 1.28f);
@@ -171,7 +173,11 @@ public static class FireChampionMatchRenderer
         Vector2 head = WorldToScreen(context, new Vector2(player.x + facing * 0.02f, player.y + 1.70f));
         Vector2 shoulderFront = WorldToScreen(context, new Vector2(player.x + facing * 0.20f, player.y + 1.28f));
         Vector2 shoulderBack = WorldToScreen(context, new Vector2(player.x - facing * 0.22f, player.y + 1.22f));
-        Vector2 hand = WorldToScreen(context, new Vector2(player.x + facing * 0.44f, player.y + 1.18f));
+        Vector2 hand = WorldToScreen(
+            context,
+            new Vector2(
+                player.x + facing * animationTuning.swingHandOffsetX,
+                player.y + animationTuning.swingHandOffsetY));
         Vector2 backHand = WorldToScreen(context, new Vector2(player.x - facing * 0.36f, player.y + 0.98f));
         Vector2 racket = WorldToScreen(context, racketWorldPosition);
         Vector2 kneeA = WorldToScreen(context, new Vector2(player.x - 0.26f, player.y + 0.36f));
@@ -207,12 +213,31 @@ public static class FireChampionMatchRenderer
             DrawCircle(context, WorldToScreen(context, new Vector2(player.x, player.y + 0.95f)), 40 * bodyScale, 3, new Color(accent.r, accent.g, accent.b, 0.52f));
         }
 
+        Texture2D sheet = context.characterAnimationAssets == null
+            ? null
+            : context.characterAnimationAssets.Sheet(code);
         Texture2D cutout = context.characterAssets == null ? null : context.characterAssets.Cutout(player.characterIndex);
-        DrawCharacterCutout(context, cutout, foot, facing, bodyScale);
+        if (sheet != null)
+        {
+            FireChampionCharacterAnimationFrame animationFrame = FireChampionCharacterAnimator.Evaluate(
+                player,
+                context.courtPhase,
+                context.groundY,
+                visuals,
+                context.gameplay.swing);
+            DrawCharacterAnimation(context, sheet, animationFrame, foot, facing, bodyScale, animationTuning);
+        }
+        else
+        {
+            DrawCharacterCutout(context, cutout, foot, facing, bodyScale);
+        }
+
+        bool hasAuthoredCharacter = sheet != null || cutout != null;
+        bool drawsRuntimeRacket = sheet != null || cutout == null;
 
         // The authored cutout is the primary character art. Procedural anatomy remains a
         // fallback for missing resources instead of drawing a second body over the sprite.
-        if (cutout == null)
+        if (!hasAuthoredCharacter)
         {
             DrawCapsule(context, hip, kneeA, limbWidth + 5, outline);
             DrawCapsule(context, kneeA, shoeA, limbWidth + 3, outline);
@@ -252,22 +277,6 @@ public static class FireChampionMatchRenderer
             DrawDisc(context, head + new Vector2(facing * 7, -1), 2.5f, outline);
             DrawCapsule(context, head + new Vector2(facing * 2, 8), head + new Vector2(facing * 9, 7), 2, new Color(0.45f, 0.18f, 0.14f, 0.8f));
 
-            DrawCapsule(context, hand, racket, 5, outline);
-            DrawCapsule(context, hand, racket, 3, new Color(0.92f, 0.78f, 0.52f, 1f));
-            DrawEllipse(context, racket, visuals.racketOuterRadiusX, visuals.racketOuterRadiusY, new Color(0.02f, 0.025f, 0.03f, 0.95f));
-            DrawEllipse(context, racket, visuals.racketInnerRadiusX, visuals.racketInnerRadiusY, new Color(accent.r, accent.g, accent.b, player.swingTimer > 0 ? 0.72f : 0.36f));
-            DrawLine(context, racket + new Vector2(-10, 0), racket + new Vector2(10, 0), 1, new Color(1f, 1f, 1f, 0.56f));
-            DrawLine(context, racket + new Vector2(0, -14), racket + new Vector2(0, 14), 1, new Color(1f, 1f, 1f, 0.48f));
-        }
-
-        if (player.swingTimer > 0)
-        {
-            float arc = visuals.swingArcBaseRadius + player.swingTimer * visuals.swingArcTimerScale;
-            DrawCircle(context, racket + new Vector2(facing * 3, 0), arc, 4, new Color(accent.r, accent.g, accent.b, 0.34f));
-            if (cutout == null)
-            {
-                DrawLine(context, hand, racket + new Vector2(facing * 22, -12), 4, new Color(accent.r, accent.g, accent.b, 0.40f));
-            }
         }
 
         if (code == "DASH" && player.skillTimer > 0)
@@ -284,7 +293,22 @@ public static class FireChampionMatchRenderer
             DrawDisc(context, orbit + new Vector2(Mathf.Cos(context.courtPhase * 6f) * 28, Mathf.Sin(context.courtPhase * 6f) * 18), 5, new Color(accent.r, accent.g, accent.b, 0.82f));
         }
 
+        Vector3 posedHandPoint = GUI.matrix.MultiplyPoint3x4(new Vector3(hand.x, hand.y, 0.0f));
         GUI.matrix = previousPoseMatrix;
+        Vector2 posedHand = new Vector2(posedHandPoint.x, posedHandPoint.y);
+        if (drawsRuntimeRacket)
+        {
+            DrawRacket(context, posedHand, racket, accent, player.swingTimer > 0.0f, visuals);
+        }
+        if (player.swingTimer > 0.0f)
+        {
+            float arc = visuals.swingArcBaseRadius + player.swingTimer * visuals.swingArcTimerScale;
+            DrawCircle(context, racket + new Vector2(facing * 3, 0), arc, 4, new Color(accent.r, accent.g, accent.b, 0.34f));
+            if (!hasAuthoredCharacter)
+            {
+                DrawLine(context, posedHand, racket + new Vector2(facing * 22, -12), 4, new Color(accent.r, accent.g, accent.b, 0.40f));
+            }
+        }
     }
 
     public static void DrawShuttle(FireChampionWorldRenderContext context)
@@ -446,6 +470,65 @@ public static class FireChampionMatchRenderer
         GUI.DrawTexture(rect, texture, ScaleMode.ScaleToFit, true);
         GUI.matrix = previousMatrix;
         GUI.color = previousColor;
+    }
+
+    private static void DrawCharacterAnimation(
+        FireChampionWorldRenderContext context,
+        Texture2D texture,
+        FireChampionCharacterAnimationFrame animationFrame,
+        Vector2 foot,
+        float facing,
+        float bodyScale,
+        BalanceCharacterAnimationTuning tuning)
+    {
+        if (texture == null || texture.width <= 0 || texture.height <= 0 || !animationFrame.IsValid)
+        {
+            return;
+        }
+
+        BalanceCharacterAnimationTuning safeTuning = tuning ?? new BalanceCharacterAnimationTuning();
+        float roleSize = Mathf.Lerp(0.96f, 1.08f, Mathf.InverseLerp(0.72f, 1.35f, bodyScale));
+        float size = Mathf.Clamp(
+            context.scale * safeTuning.spriteHeightWorld * roleSize,
+            safeTuning.spriteMinPixels,
+            safeTuning.spriteMaxPixels);
+        Rect rect = FireChampionCharacterAnimator.FootAnchoredRect(foot, size);
+
+        Color previousColor = GUI.color;
+        Matrix4x4 previousMatrix = GUI.matrix;
+        GUI.color = Color.white;
+        if (facing < 0.0f)
+        {
+            GUIUtility.ScaleAroundPivot(
+                new Vector2(-1.0f, 1.0f),
+                new Vector2(rect.center.x, rect.center.y));
+        }
+
+        GUI.DrawTextureWithTexCoords(rect, texture, animationFrame.uv, true);
+        GUI.matrix = previousMatrix;
+        GUI.color = previousColor;
+    }
+
+    private static void DrawRacket(
+        FireChampionWorldRenderContext context,
+        Vector2 hand,
+        Vector2 racket,
+        Color accent,
+        bool swinging,
+        BalanceVisualTuning visuals)
+    {
+        Color outline = new Color(0.018f, 0.02f, 0.024f, 0.98f);
+        DrawCapsule(context, hand, racket, 5, outline);
+        DrawCapsule(context, hand, racket, 3, new Color(0.92f, 0.78f, 0.52f, 1f));
+        DrawEllipse(context, racket, visuals.racketOuterRadiusX, visuals.racketOuterRadiusY, new Color(0.02f, 0.025f, 0.03f, 0.95f));
+        DrawEllipse(
+            context,
+            racket,
+            visuals.racketInnerRadiusX,
+            visuals.racketInnerRadiusY,
+            new Color(accent.r, accent.g, accent.b, swinging ? 0.72f : 0.36f));
+        DrawLine(context, racket + new Vector2(-10, 0), racket + new Vector2(10, 0), 1, new Color(1f, 1f, 1f, 0.56f));
+        DrawLine(context, racket + new Vector2(0, -14), racket + new Vector2(0, 14), 1, new Color(1f, 1f, 1f, 0.48f));
     }
 
     public static Vector2 WorldToScreen(FireChampionWorldRenderContext context, Vector2 world)

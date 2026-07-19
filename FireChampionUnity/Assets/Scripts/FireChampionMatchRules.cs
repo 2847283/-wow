@@ -41,4 +41,16 @@ public static class FireChampionMatchRules
     {
         return rallyHits == 0 && scorer != lastHitter;
     }
+
+    public static bool IsSmashWinner(
+        ShotType lastShot,
+        Side lastHitter,
+        Side scorer,
+        float shuttleVerticalVelocity,
+        float downwardVelocityThreshold)
+    {
+        return lastShot == ShotType.Smash
+            && lastHitter == scorer
+            && shuttleVerticalVelocity < downwardVelocityThreshold;
+    }
 }

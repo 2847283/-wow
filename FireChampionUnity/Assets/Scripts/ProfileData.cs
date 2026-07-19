@@ -66,10 +66,12 @@ public sealed class ProfileData
     public int aiHighSamples;
     public int aiFlatSamples;
     public int aiSmashSamples;
+    public int aiDropSamples;
     public string aiRecentShotHistory = "";
     public float aiHighRatio;
     public float aiFlatRatio;
     public float aiSmashRatio;
+    public float aiDropRatio;
     public int practiceSessions;
     public int practiceTargetAttempts;
     public int practiceTargetHits;
@@ -97,7 +99,7 @@ public sealed class ProfileData
 
     public int TotalAiSamples()
     {
-        return aiHighSamples + aiFlatSamples + aiSmashSamples;
+        return aiHighSamples + aiFlatSamples + aiSmashSamples + aiDropSamples;
     }
 
     public int RecentAiSamples()
@@ -112,7 +114,7 @@ public sealed class ProfileData
 
     public float DominantShotBias()
     {
-        return Mathf.Max(aiHighRatio, Mathf.Max(aiFlatRatio, aiSmashRatio));
+        return Mathf.Max(Mathf.Max(aiHighRatio, aiFlatRatio), Mathf.Max(aiSmashRatio, aiDropRatio));
     }
 
     public void ResetAiMemory()
@@ -120,10 +122,12 @@ public sealed class ProfileData
         aiHighSamples = 0;
         aiFlatSamples = 0;
         aiSmashSamples = 0;
+        aiDropSamples = 0;
         aiRecentShotHistory = "";
         aiHighRatio = 0;
         aiFlatRatio = 0;
         aiSmashRatio = 0;
+        aiDropRatio = 0;
     }
 
     public void RecordPracticeSession(PracticeSessionSummary summary)
@@ -334,9 +338,7 @@ public static class ProfileStore
                 return new ProfileData();
             }
 
-            ProfileData data = JsonUtility.FromJson<ProfileData>(json);
-            if (data.p1 == null) data.p1 = KeyBinding.DefaultP1();
-            if (data.p2 == null) data.p2 = KeyBinding.DefaultP2();
+            ProfileData data = FireChampionProfileSemantics.NormalizeLoaded(JsonUtility.FromJson<ProfileData>(json));
             LastRecoveryUsed = recovered;
             LastPrimaryRepairSucceeded = repaired;
             if (recovered)
@@ -378,6 +380,7 @@ public static class ProfileStore
                 throw new ArgumentNullException(nameof(data));
             }
 
+            data = FireChampionProfileSemantics.NormalizeLoaded(data);
             string failure;
             if (!FireChampionAtomicFileStore.WriteTextWithBackup(path, JsonUtility.ToJson(data, true), out failure))
             {
@@ -401,23 +404,8 @@ public static class ProfileStore
 
     private static bool IsValidProfileJson(string json)
     {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return false;
-        }
-
-        try
-        {
-            ProfileData parsed = JsonUtility.FromJson<ProfileData>(json);
-            return parsed != null
-                && json.IndexOf("\"nickname\"", StringComparison.Ordinal) >= 0
-                && json.IndexOf("\"p1\"", StringComparison.Ordinal) >= 0
-                && json.IndexOf("\"p2\"", StringComparison.Ordinal) >= 0;
-        }
-        catch
-        {
-            return false;
-        }
+        string ignored;
+        return FireChampionProfileSemantics.TryValidateStoredJson(json, out ignored);
     }
 
     private static string ProfilePathForDirectory(string directory)

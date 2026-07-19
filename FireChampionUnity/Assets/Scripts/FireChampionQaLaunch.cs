@@ -40,6 +40,15 @@ public enum FireChampionQaSettingsState
     Bottom
 }
 
+public enum FireChampionQaAnimationState
+{
+    Default,
+    Idle,
+    Footwork,
+    Airborne,
+    Swing
+}
+
 public static class FireChampionQaLaunch
 {
     public const string ArgumentName = "-firechampion-qa-screen";
@@ -50,6 +59,7 @@ public static class FireChampionQaLaunch
     public const string TutorialStepArgumentName = "-firechampion-qa-tutorial-step";
     public const string TournamentStateArgumentName = "-firechampion-qa-tournament-state";
     public const string SettingsStateArgumentName = "-firechampion-qa-settings-state";
+    public const string AnimationStateArgumentName = "-firechampion-qa-animation-state";
 
     public static FireChampionQaScreen FromCommandLine()
     {
@@ -114,6 +124,11 @@ public static class FireChampionQaLaunch
     public static FireChampionQaSettingsState SettingsStateFromCommandLine()
     {
         return ParseSettingsState(Environment.GetCommandLineArgs());
+    }
+
+    public static FireChampionQaAnimationState AnimationStateFromCommandLine()
+    {
+        return ParseAnimationState(Environment.GetCommandLineArgs());
     }
 
     public static int ParseCourtIndex(string[] args)
@@ -269,6 +284,32 @@ public static class FireChampionQaLaunch
         return FireChampionQaSettingsState.Top;
     }
 
+    public static FireChampionQaAnimationState ParseAnimationState(string[] args)
+    {
+        if (args == null)
+        {
+            return FireChampionQaAnimationState.Default;
+        }
+
+        string normalizedName = Normalize(AnimationStateArgumentName);
+        for (int i = 0; i < args.Length; i++)
+        {
+            string current = Normalize(args[i]);
+            if (current == normalizedName)
+            {
+                return i + 1 < args.Length ? ParseAnimationStateValue(args[i + 1]) : FireChampionQaAnimationState.Default;
+            }
+
+            string prefix = normalizedName + "=";
+            if (current.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return ParseAnimationStateValue(current.Substring(prefix.Length));
+            }
+        }
+
+        return FireChampionQaAnimationState.Default;
+    }
+
     public static FireChampionQaScreen ParseValue(string value)
     {
         string normalized = Normalize(value);
@@ -380,6 +421,16 @@ public static class FireChampionQaLaunch
         }
 
         return FireChampionQaSettingsState.Top;
+    }
+
+    private static FireChampionQaAnimationState ParseAnimationStateValue(string value)
+    {
+        string normalized = Normalize(value);
+        if (normalized == "idle") return FireChampionQaAnimationState.Idle;
+        if (normalized == "footwork" || normalized == "move" || normalized == "movement") return FireChampionQaAnimationState.Footwork;
+        if (normalized == "airborne" || normalized == "air" || normalized == "jump") return FireChampionQaAnimationState.Airborne;
+        if (normalized == "swing" || normalized == "hit" || normalized == "contact") return FireChampionQaAnimationState.Swing;
+        return FireChampionQaAnimationState.Default;
     }
 
     private static string Normalize(string value)

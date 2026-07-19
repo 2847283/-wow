@@ -22,6 +22,8 @@ public sealed class FireChampionSettingsSaveReloadQaResult
     public bool loadSucceeded;
     public bool fixtureMatches;
     public bool recentHabitHistoryMatches;
+    public bool dropHabitMemoryMatches;
+    public bool legacyThreeCategoryProfileCompatible;
     public bool backupCreated;
     public bool corruptionRecoverySucceeded;
     public bool primaryRepairSucceeded;
@@ -33,7 +35,7 @@ public sealed class FireChampionSettingsSaveReloadQaResult
 
     public bool Passed
     {
-        get { return saveSucceeded && loadSucceeded && fixtureMatches && recentHabitHistoryMatches && backupCreated && corruptionRecoverySucceeded && primaryRepairSucceeded && directoryOutsideLocalLow && tempDirectoryCleaned; }
+        get { return saveSucceeded && loadSucceeded && fixtureMatches && recentHabitHistoryMatches && dropHabitMemoryMatches && legacyThreeCategoryProfileCompatible && backupCreated && corruptionRecoverySucceeded && primaryRepairSucceeded && directoryOutsideLocalLow && tempDirectoryCleaned; }
     }
 }
 
@@ -41,6 +43,22 @@ public static class FireChampionSettingsSaveReloadQa
 {
     public const string ReportArgumentName = "-firechampion-qa-settings-save-report";
     public const string QuitAfterReportArgumentName = "-firechampion-qa-exit-after-settings-save";
+    private const string FixtureHabitHistory = "HHHHFFFFFFFSSDDD";
+
+    [Serializable]
+    private sealed class LegacyThreeCategoryProfileFixture
+    {
+        public string nickname = "LegacyHFS";
+        public KeyBinding p1 = KeyBinding.DefaultP1();
+        public KeyBinding p2 = KeyBinding.DefaultP2();
+        public int aiHighSamples = 4;
+        public int aiFlatSamples = 3;
+        public int aiSmashSamples = 2;
+        public string aiRecentShotHistory = "";
+        public float aiHighRatio = 4.0f / 9.0f;
+        public float aiFlatRatio = 3.0f / 9.0f;
+        public float aiSmashRatio = 2.0f / 9.0f;
+    }
 
     public static FireChampionSettingsSaveReloadQaConfig FromCommandLine()
     {
@@ -91,15 +109,12 @@ public static class FireChampionSettingsSaveReloadQa
         yield return null;
 
         string reportDirectory = Path.GetDirectoryName(config.reportPath);
-        if (!string.IsNullOrEmpty(reportDirectory))
-        {
-            Directory.CreateDirectory(reportDirectory);
-        }
-
         string tempDirectory = Path.Combine(string.IsNullOrEmpty(reportDirectory) ? Application.temporaryCachePath : reportDirectory, "FireChampionSettingsSaveReloadQa");
         FireChampionSettingsSaveReloadQaResult result = RunCheck(tempDirectory);
-        File.WriteAllText(config.reportPath, ReportText(result), Encoding.UTF8);
-        Debug.Log("Fire Champion settings save/reload QA report written: " + config.reportPath);
+        if (FireChampionQaReportWriter.TryWriteAllText("settings save/reload", config.reportPath, ReportText(result)))
+        {
+            Debug.Log("Fire Champion settings save/reload QA report written: " + config.reportPath);
+        }
 
         if (config.quitAfterReport)
         {
@@ -128,6 +143,8 @@ public static class FireChampionSettingsSaveReloadQa
             result.loadSucceeded = ProfileStore.LastOperationSucceeded;
             result.fixtureMatches = FixtureMatches(loaded);
             result.recentHabitHistoryMatches = RecentHabitHistoryMatches(loaded);
+            result.dropHabitMemoryMatches = DropHabitMemoryMatches(loaded);
+            result.legacyThreeCategoryProfileCompatible = LegacyThreeCategoryProfileCompatible(result.tempDirectory);
             string backupPath = result.profilePath + FireChampionAtomicFileStore.BackupSuffix;
             result.backupCreated = File.Exists(backupPath);
 
@@ -137,6 +154,7 @@ public static class FireChampionSettingsSaveReloadQa
                 && ProfileStore.LastRecoveryUsed
                 && FixtureMatches(recovered);
             result.recentHabitHistoryMatches = result.recentHabitHistoryMatches && RecentHabitHistoryMatches(recovered);
+            result.dropHabitMemoryMatches = result.dropHabitMemoryMatches && DropHabitMemoryMatches(recovered);
             result.primaryRepairSucceeded = ProfileStore.LastPrimaryRepairSucceeded;
 
             if (File.Exists(backupPath))
@@ -150,6 +168,7 @@ public static class FireChampionSettingsSaveReloadQa
                 && !ProfileStore.LastRecoveryUsed
                 && FixtureMatches(repairedPrimary);
             result.recentHabitHistoryMatches = result.recentHabitHistoryMatches && RecentHabitHistoryMatches(repairedPrimary);
+            result.dropHabitMemoryMatches = result.dropHabitMemoryMatches && DropHabitMemoryMatches(repairedPrimary);
             result.status = ProfileStore.LastStatus;
             result.directoryOutsideLocalLow = !result.tempDirectory.ToLowerInvariant().Contains("locallow")
                 && !ProfileStore.DataDirectory.ToLowerInvariant().Contains("locallow");
@@ -189,6 +208,8 @@ public static class FireChampionSettingsSaveReloadQa
         Append(builder, "loadSucceeded", safe.loadSucceeded);
         Append(builder, "fixtureMatches", safe.fixtureMatches);
         Append(builder, "recentHabitHistoryMatches", safe.recentHabitHistoryMatches);
+        Append(builder, "dropHabitMemoryMatches", safe.dropHabitMemoryMatches);
+        Append(builder, "legacyThreeCategoryProfileCompatible", safe.legacyThreeCategoryProfileCompatible);
         Append(builder, "backupCreated", safe.backupCreated);
         Append(builder, "corruptionRecoverySucceeded", safe.corruptionRecoverySucceeded);
         Append(builder, "primaryRepairSucceeded", safe.primaryRepairSucceeded);
@@ -238,9 +259,12 @@ public static class FireChampionSettingsSaveReloadQa
         profile.aiHighSamples = 4;
         profile.aiFlatSamples = 7;
         profile.aiSmashSamples = 2;
-        profile.aiHighRatio = 4.0f / 13.0f;
-        profile.aiFlatRatio = 7.0f / 13.0f;
-        profile.aiSmashRatio = 2.0f / 13.0f;
+        profile.aiDropSamples = 3;
+        profile.aiRecentShotHistory = FixtureHabitHistory;
+        profile.aiHighRatio = 4.0f / 16.0f;
+        profile.aiFlatRatio = 7.0f / 16.0f;
+        profile.aiSmashRatio = 2.0f / 16.0f;
+        profile.aiDropRatio = 3.0f / 16.0f;
         profile.NormalizeAiMemory(FireChampionShotHabitMemory.FallbackWindowSamples);
         return profile;
     }
@@ -277,16 +301,110 @@ public static class FireChampionSettingsSaveReloadQa
             && loaded.aiHighSamples == 4
             && loaded.aiFlatSamples == 7
             && loaded.aiSmashSamples == 2
+            && loaded.aiDropSamples == 3
             && RecentHabitHistoryMatches(loaded);
     }
 
     private static bool RecentHabitHistoryMatches(ProfileData loaded)
     {
         return loaded != null
-            && loaded.RecentAiSamples() == 13
-            && Mathf.Abs(loaded.aiHighRatio - 4.0f / 13.0f) < 0.001f
-            && Mathf.Abs(loaded.aiFlatRatio - 7.0f / 13.0f) < 0.001f
-            && Mathf.Abs(loaded.aiSmashRatio - 2.0f / 13.0f) < 0.001f;
+            && loaded.aiRecentShotHistory == FixtureHabitHistory
+            && loaded.RecentAiSamples() == 16
+            && Mathf.Abs(loaded.aiHighRatio - 4.0f / 16.0f) < 0.001f
+            && Mathf.Abs(loaded.aiFlatRatio - 7.0f / 16.0f) < 0.001f
+            && Mathf.Abs(loaded.aiSmashRatio - 2.0f / 16.0f) < 0.001f
+            && Mathf.Abs(loaded.aiDropRatio - 3.0f / 16.0f) < 0.001f;
+    }
+
+    private static bool DropHabitMemoryMatches(ProfileData loaded)
+    {
+        return loaded != null
+            && loaded.aiDropSamples == 3
+            && loaded.aiRecentShotHistory.EndsWith("DDD", StringComparison.Ordinal)
+            && Mathf.Abs(loaded.aiHighRatio + loaded.aiFlatRatio + loaded.aiSmashRatio + loaded.aiDropRatio - 1.0f) < 0.001f;
+    }
+
+    private static bool LegacyThreeCategoryProfileCompatible(string rootDirectory)
+    {
+        try
+        {
+            string legacyDirectory = Path.Combine(rootDirectory, "LegacyThreeCategoryProfile");
+            Directory.CreateDirectory(legacyDirectory);
+            string legacyPath = Path.Combine(legacyDirectory, ProfileStore.FileName);
+            string legacyJson = JsonUtility.ToJson(new LegacyThreeCategoryProfileFixture(), true);
+            if (legacyJson.IndexOf("aiDrop", StringComparison.Ordinal) >= 0)
+            {
+                return false;
+            }
+
+            File.WriteAllText(legacyPath, legacyJson, Encoding.UTF8);
+            ProfileData legacy = ProfileStore.LoadFromDirectory(legacyDirectory);
+            if (!ProfileStore.LastOperationSucceeded || legacy == null)
+            {
+                return false;
+            }
+
+            legacy.NormalizeAiMemory(FireChampionShotHabitMemory.FallbackWindowSamples);
+            if (!LegacyMemoryMatches(legacy))
+            {
+                return false;
+            }
+
+            // Save twice so the backup also contains the migrated four-category schema.
+            if (!ProfileStore.SaveToDirectory(legacy, legacyDirectory)
+                || !ProfileStore.SaveToDirectory(legacy, legacyDirectory))
+            {
+                return false;
+            }
+
+            File.WriteAllText(legacyPath, "{\"nickname\":", Encoding.UTF8);
+            ProfileData recovered = ProfileStore.LoadFromDirectory(legacyDirectory);
+            if (!ProfileStore.LastOperationSucceeded || !ProfileStore.LastRecoveryUsed || !ProfileStore.LastPrimaryRepairSucceeded)
+            {
+                return false;
+            }
+
+            recovered.NormalizeAiMemory(FireChampionShotHabitMemory.FallbackWindowSamples);
+            if (!LegacyMemoryMatches(recovered))
+            {
+                return false;
+            }
+
+            string backupPath = legacyPath + FireChampionAtomicFileStore.BackupSuffix;
+            if (File.Exists(backupPath))
+            {
+                File.Delete(backupPath);
+            }
+
+            ProfileData repaired = ProfileStore.LoadFromDirectory(legacyDirectory);
+            repaired.NormalizeAiMemory(FireChampionShotHabitMemory.FallbackWindowSamples);
+            return ProfileStore.LastOperationSucceeded
+                && !ProfileStore.LastRecoveryUsed
+                && LegacyMemoryMatches(repaired);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool LegacyMemoryMatches(ProfileData legacy)
+    {
+        return legacy != null
+            && legacy.nickname == "LegacyHFS"
+            && legacy.p1 != null
+            && legacy.p2 != null
+            && legacy.aiHighSamples == 4
+            && legacy.aiFlatSamples == 3
+            && legacy.aiSmashSamples == 2
+            && legacy.aiDropSamples == 0
+            && legacy.TotalAiSamples() == 9
+            && legacy.RecentAiSamples() == 9
+            && legacy.aiRecentShotHistory.IndexOf('D') < 0
+            && Mathf.Abs(legacy.aiHighRatio - 4.0f / 9.0f) < 0.001f
+            && Mathf.Abs(legacy.aiFlatRatio - 3.0f / 9.0f) < 0.001f
+            && Mathf.Abs(legacy.aiSmashRatio - 2.0f / 9.0f) < 0.001f
+            && legacy.aiDropRatio == 0.0f;
     }
 
     private static void Append(StringBuilder builder, string key, bool value)

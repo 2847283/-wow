@@ -22,6 +22,7 @@ public struct FireChampionAiDecision
 {
     public GameInput input;
     public bool showAdaptationBanner;
+    public string adaptationBannerText;
 }
 
 public static class FireChampionAiController
@@ -40,7 +41,7 @@ public static class FireChampionAiController
         }
 
         int recentHabitSamples = profile.RecentAiSamples();
-        bool hasReliableHabit = recentHabitSamples >= tuning.habitMinimumSamples;
+        FireChampionAiHabitCounterKind habitCounter = FireChampionAiHabitCounter.Resolve(profile, tuning, recentHabitSamples);
         ShuttleState shuttle = context.shuttle;
         float skill = Mathf.Clamp01(ai.aiDifficulty);
         bool aiOnRight = ai.side == Side.Right;
@@ -53,24 +54,11 @@ public static class FireChampionAiController
         {
             ai.aiThinkTimer = Mathf.Lerp(tuning.thinkIntervalEasy, tuning.thinkIntervalHard, skill);
             ai.aiTargetX = threatening ? PredictLandingXFor(ai.side, context) : HomeX(tuning, ai.side);
-            float habit = profile.DominantShotBias();
-            if (hasReliableHabit && habit > tuning.habitThreshold)
-            {
-                ai.aiTargetX += ai.side == Side.Right ? tuning.habitOffset : -tuning.habitOffset;
-            }
+            ai.aiTargetX = FireChampionAiHabitCounter.AdjustTargetX(habitCounter, tuning, ai.side, ai.aiTargetX);
 
             if (threatening && shuttle.position.y > tuning.highThreatY)
             {
                 ai.aiTargetX += (aiOnRight ? -1.0f : 1.0f) * Mathf.Lerp(tuning.highThreatOffsetEasy, tuning.highThreatOffsetHard, skill);
-            }
-
-            if (hasReliableHabit && profile.aiSmashRatio > tuning.smashRatioThreshold)
-            {
-                ai.aiTargetX += aiOnRight ? tuning.smashCounterOffset : -tuning.smashCounterOffset;
-            }
-            else if (hasReliableHabit && profile.aiFlatRatio > tuning.flatRatioThreshold)
-            {
-                ai.aiTargetX += aiOnRight ? -tuning.flatCounterOffset : tuning.flatCounterOffset;
             }
 
             if (UnityEngine.Random.value < Mathf.Lerp(tuning.randomMistakeChanceEasy, tuning.randomMistakeChanceHard, skill))
@@ -151,7 +139,11 @@ public static class FireChampionAiController
 
         FireChampionAiDecision decision = new FireChampionAiDecision();
         decision.input = input;
-        decision.showAdaptationBanner = context.bannerTimer <= 0.0f && recentHabitSamples > tuning.adaptationBannerSampleThreshold && UnityEngine.Random.value < context.deltaTime * tuning.adaptationBannerChancePerSecond;
+        decision.adaptationBannerText = FireChampionAiHabitCounter.BannerText(habitCounter);
+        decision.showAdaptationBanner = habitCounter != FireChampionAiHabitCounterKind.None
+            && context.bannerTimer <= 0.0f
+            && recentHabitSamples >= Mathf.Max(tuning.habitMinimumSamples, tuning.adaptationBannerSampleThreshold)
+            && UnityEngine.Random.value < context.deltaTime * tuning.adaptationBannerChancePerSecond;
         return decision;
     }
 

@@ -36,6 +36,40 @@ public enum ShotType
     Drop
 }
 
+public enum FireChampionRallyEndReason
+{
+    Net,
+    Out,
+    Landing,
+    Qa
+}
+
+public static class FireChampionRallyEndReasonRules
+{
+    public static string DisplayText(FireChampionRallyEndReason reason, string qaDetail = "")
+    {
+        if (reason == FireChampionRallyEndReason.Net)
+        {
+            return "触网";
+        }
+        if (reason == FireChampionRallyEndReason.Out)
+        {
+            return "界外";
+        }
+        if (reason == FireChampionRallyEndReason.Landing)
+        {
+            return "落地";
+        }
+
+        return string.IsNullOrWhiteSpace(qaDetail) ? "QA 赛点" : qaDetail.Trim();
+    }
+
+    public static bool IsPracticeLanding(FireChampionRallyEndReason reason)
+    {
+        return reason == FireChampionRallyEndReason.Landing;
+    }
+}
+
 [Serializable]
 public sealed class RulesetConfig
 {
@@ -234,6 +268,7 @@ public sealed class PlayerActor
     public float ultimateTimer;
     public float endLag;
     public int facing;
+    public int visualMoveDirection;
     public bool grounded = true;
     public bool swingConsumed;
     public bool isAi;
@@ -256,6 +291,7 @@ public sealed class PlayerActor
         x = startX;
         y = 0;
         vy = 0;
+        visualMoveDirection = 0;
         grounded = true;
         energy = 0;
         swingTimer = 0;
@@ -300,23 +336,10 @@ public struct GameInput
 
     public static GameInput Decode(string value)
     {
-        GameInput input = new GameInput();
-        string[] parts = value.Split(',');
-        if (parts.Length >= 6)
-        {
-            int.TryParse(parts[0], out input.horizontal);
-            int.TryParse(parts[1], out input.vertical);
-            input.jumpPressed = parts[2] == "1";
-            input.swingPressed = parts[3] == "1";
-            input.skillPressed = parts[4] == "1";
-            input.skillHeld = parts[5] == "1";
-            if (parts.Length >= 7)
-            {
-                input.dropIntent = parts[6] == "1";
-            }
-        }
-
-        return input;
+        GameInput input;
+        return FireChampionNetworkProtocol.TryDecodeInput(value, out input)
+            ? input
+            : new GameInput();
     }
 }
 
@@ -377,6 +400,15 @@ public sealed class GameSnapshot
     public int errors;
     public int skillsUsed;
     public int serveFaults;
+    public float leftVy;
+    public bool leftGrounded = true;
+    public float leftSwingTimer;
+    public int leftVisualMoveDirection;
+    public float rightVy;
+    public bool rightGrounded = true;
+    public float rightSwingTimer;
+    public int rightVisualMoveDirection;
+    public bool hasAnimationState;
 
     public string Encode()
     {
@@ -398,7 +430,9 @@ public sealed class GameSnapshot
             outOfBounds ? "1" : "0",
             matchWinner.ToString(c), rallyHits.ToString(c), longestRally.ToString(c),
             smashes.ToString(c), smashWinners.ToString(c), errors.ToString(c),
-            skillsUsed.ToString(c), serveFaults.ToString(c)
+            skillsUsed.ToString(c), serveFaults.ToString(c),
+            leftVy.ToString(c), leftGrounded ? "1" : "0", leftSwingTimer.ToString(c), leftVisualMoveDirection.ToString(c),
+            rightVy.ToString(c), rightGrounded ? "1" : "0", rightSwingTimer.ToString(c), rightVisualMoveDirection.ToString(c)
         });
     }
 
@@ -406,7 +440,7 @@ public sealed class GameSnapshot
     {
         snapshot = new GameSnapshot();
         string[] p = packet.Split('|');
-        if (p.Length < 16)
+        if (p.Length != 16 && p.Length != 21 && p.Length != 34 && p.Length != 42 && p.Length != 50)
         {
             return false;
         }
@@ -487,6 +521,24 @@ public sealed class GameSnapshot
             }
 
             snapshot.hasMatchState = true;
+        }
+
+        if (p.Length == 50)
+        {
+            ok = float.TryParse(p[42], NumberStyles.Float, c, out snapshot.leftVy)
+                && TryParseBool01(p[43], out snapshot.leftGrounded)
+                && float.TryParse(p[44], NumberStyles.Float, c, out snapshot.leftSwingTimer)
+                && int.TryParse(p[45], out snapshot.leftVisualMoveDirection)
+                && float.TryParse(p[46], NumberStyles.Float, c, out snapshot.rightVy)
+                && TryParseBool01(p[47], out snapshot.rightGrounded)
+                && float.TryParse(p[48], NumberStyles.Float, c, out snapshot.rightSwingTimer)
+                && int.TryParse(p[49], out snapshot.rightVisualMoveDirection);
+            if (!ok)
+            {
+                return false;
+            }
+
+            snapshot.hasAnimationState = true;
         }
 
         return true;

@@ -346,6 +346,7 @@ public sealed class BalanceGameplay
 {
     public BalanceCourtPhysics court = new BalanceCourtPhysics();
     public BalancePracticeTuning practice = new BalancePracticeTuning();
+    public BalanceTutorialTuning tutorial = new BalanceTutorialTuning();
     public BalanceEnergyTuning energy = new BalanceEnergyTuning();
     public BalanceSkillTuning skill = new BalanceSkillTuning();
     public BalanceSwingTuning swing = new BalanceSwingTuning();
@@ -359,6 +360,8 @@ public sealed class BalanceGameplay
         if (court == null) court = defaults.court;
         if (practice == null) practice = defaults.practice;
         practice.Normalize(defaults.practice);
+        if (tutorial == null) tutorial = defaults.tutorial;
+        tutorial.Normalize(defaults.tutorial);
         if (energy == null) energy = defaults.energy;
         if (skill == null) skill = defaults.skill;
         if (swing == null) swing = defaults.swing;
@@ -397,6 +400,7 @@ public sealed class BalanceCourtPhysics
     public float predictionGroundY = 0.35f;
     public float predictionInnerClamp = 1.0f;
     public float predictionBackMargin = 0.8f;
+    public float windVerticalPhaseMultiplier = 0.7f;
 }
 
 [Serializable]
@@ -409,6 +413,10 @@ public sealed class BalancePracticeTuning
     public float energyMultiplierMin = 0.5f;
     public float energyMultiplierMax = 3.0f;
     public int timelineCapacity = 6;
+    public float targetRadius = 0.85f;
+    public float targetMinX = 2.0f;
+    public float targetBackMargin = 1.0f;
+    public float sweetSpotRadiusRatio = 0.28f;
 
     public void Normalize(BalancePracticeTuning defaults)
     {
@@ -419,6 +427,21 @@ public sealed class BalancePracticeTuning
         if (energyMultiplierMin <= 0.0f) energyMultiplierMin = defaults.energyMultiplierMin;
         if (energyMultiplierMax < energyMultiplierMin) energyMultiplierMax = defaults.energyMultiplierMax;
         if (timelineCapacity <= 0) timelineCapacity = defaults.timelineCapacity;
+        if (targetRadius <= 0.0f) targetRadius = defaults.targetRadius;
+        if (targetMinX < 0.0f) targetMinX = defaults.targetMinX;
+        if (targetBackMargin < 0.0f) targetBackMargin = defaults.targetBackMargin;
+        if (sweetSpotRadiusRatio <= 0.0f || sweetSpotRadiusRatio > 1.0f) sweetSpotRadiusRatio = defaults.sweetSpotRadiusRatio;
+    }
+}
+
+[Serializable]
+public sealed class BalanceTutorialTuning
+{
+    public float stuckHintDelaySeconds = 7.5f;
+
+    public void Normalize(BalanceTutorialTuning defaults)
+    {
+        if (stuckHintDelaySeconds <= 0.0f) stuckHintDelaySeconds = defaults.stuckHintDelaySeconds;
     }
 }
 
@@ -463,6 +486,7 @@ public sealed class BalanceFeedbackTuning
     public float scoreVfxRadius = 54.0f;
     public float skillVfxRadius = 42.0f;
     public int maxVfxEvents = 48;
+    public float skillVfxWorldYOffset = 0.95f;
 
     public void Normalize(BalanceFeedbackTuning defaults)
     {
@@ -473,6 +497,7 @@ public sealed class BalanceFeedbackTuning
         if (hitShakeMagnitude < 0.0f) hitShakeMagnitude = defaults.hitShakeMagnitude;
         if (scoreShakeMagnitude < 0.0f) scoreShakeMagnitude = defaults.scoreShakeMagnitude;
         if (smashScoreShakeMagnitude < 0.0f) smashScoreShakeMagnitude = defaults.smashScoreShakeMagnitude;
+        if (skillVfxWorldYOffset < 0.0f) skillVfxWorldYOffset = defaults.skillVfxWorldYOffset;
         if (hitVfxDuration <= 0.0f) hitVfxDuration = defaults.hitVfxDuration;
         if (scoreVfxDuration <= 0.0f) scoreVfxDuration = defaults.scoreVfxDuration;
         if (skillVfxDuration <= 0.0f) skillVfxDuration = defaults.skillVfxDuration;
@@ -487,6 +512,8 @@ public sealed class BalanceFeedbackTuning
 [Serializable]
 public sealed class BalanceVisualTuning
 {
+    public BalanceUiThemeTuning uiTheme = new BalanceUiThemeTuning();
+    public BalanceCharacterAnimationTuning characterAnimation = new BalanceCharacterAnimationTuning();
     public float courtSurfaceTopY = 2.8f;
     public int courtStripeCount = 7;
     public float courtTopHighlightAlpha = 0.035f;
@@ -528,6 +555,10 @@ public sealed class BalanceVisualTuning
 
     public void Normalize(BalanceVisualTuning defaults)
     {
+        if (uiTheme == null) uiTheme = defaults.uiTheme;
+        uiTheme.Normalize(defaults.uiTheme);
+        if (characterAnimation == null) characterAnimation = defaults.characterAnimation;
+        characterAnimation.Normalize(defaults.characterAnimation);
         if (courtSurfaceTopY <= 0.0f) courtSurfaceTopY = defaults.courtSurfaceTopY;
         if (courtStripeCount < 1) courtStripeCount = defaults.courtStripeCount;
         courtTopHighlightAlpha = ClampAlphaWithDefault(courtTopHighlightAlpha, defaults.courtTopHighlightAlpha);
@@ -586,6 +617,56 @@ public sealed class BalanceVisualTuning
         }
 
         return Mathf.Clamp(value, 0.25f, 2.0f);
+    }
+}
+
+[Serializable]
+public sealed class BalanceCharacterAnimationTuning
+{
+    public float idleFps = 7.0f;
+    public float footworkFps = 11.0f;
+    public float spriteHeightWorld = 3.1f;
+    public float spriteMinPixels = 150.0f;
+    public float spriteMaxPixels = 245.0f;
+    public float takeoffHeight = 0.24f;
+    public float apexVelocity = 1.0f;
+    public float fallVelocity = -1.0f;
+    public float swingHandOffsetX = 0.44f;
+    public float swingHandOffsetY = 1.18f;
+
+    public void Normalize(BalanceCharacterAnimationTuning defaults)
+    {
+        BalanceCharacterAnimationTuning fallback = defaults ?? new BalanceCharacterAnimationTuning();
+        idleFps = PositiveOrDefault(idleFps, fallback.idleFps);
+        footworkFps = PositiveOrDefault(footworkFps, fallback.footworkFps);
+        spriteHeightWorld = PositiveOrDefault(spriteHeightWorld, fallback.spriteHeightWorld);
+        spriteMinPixels = PositiveOrDefault(spriteMinPixels, fallback.spriteMinPixels);
+        spriteMaxPixels = PositiveOrDefault(spriteMaxPixels, fallback.spriteMaxPixels);
+        if (spriteMaxPixels < spriteMinPixels)
+        {
+            spriteMaxPixels = Mathf.Max(spriteMinPixels, fallback.spriteMaxPixels);
+        }
+
+        takeoffHeight = PositiveOrDefault(takeoffHeight, fallback.takeoffHeight);
+        apexVelocity = PositiveOrDefault(apexVelocity, fallback.apexVelocity);
+        if (float.IsNaN(fallVelocity) || float.IsInfinity(fallVelocity) || fallVelocity >= 0.0f)
+        {
+            fallVelocity = fallback.fallVelocity;
+        }
+
+        if (float.IsNaN(swingHandOffsetX) || float.IsInfinity(swingHandOffsetX))
+        {
+            swingHandOffsetX = fallback.swingHandOffsetX;
+        }
+
+        swingHandOffsetY = PositiveOrDefault(swingHandOffsetY, fallback.swingHandOffsetY);
+    }
+
+    private static float PositiveOrDefault(float value, float fallback)
+    {
+        return float.IsNaN(value) || float.IsInfinity(value) || value <= 0.0f
+            ? fallback
+            : value;
     }
 }
 
@@ -721,6 +802,7 @@ public sealed class BalanceShotTuning
     public float trickUltimateLiftBonus = 1.0f;
     public float hitPositionForwardOffset = 0.18f;
     public float hitPositionYOffset = 0.02f;
+    public float smashWinnerDownwardVelocity = -1.0f;
 }
 
 [Serializable]
@@ -816,6 +898,8 @@ public sealed class BalanceAi
     public float smashCounterOffset = 0.38f;
     public float flatRatioThreshold = 0.38f;
     public float flatCounterOffset = 0.22f;
+    public float dropRatioThreshold = 0.38f;
+    public float dropCounterOffset = 0.40f;
     public float randomMistakeChanceEasy = 0.48f;
     public float randomMistakeChanceHard = 0.06f;
     public float randomErrorEasy = 0.9f;
@@ -880,6 +964,16 @@ public sealed class BalanceAi
         if (habitRecentWindowSamples <= 0) habitRecentWindowSamples = defaults.habitRecentWindowSamples;
         habitRecentWindowSamples = FireChampionShotHabitMemory.NormalizeWindowSize(habitRecentWindowSamples, habitMinimumSamples);
         habitThreshold = Mathf.Clamp(habitThreshold, 0.34f, 1.0f);
+        if (habitOffset <= 0.0f) habitOffset = defaults.habitOffset;
+        if (smashRatioThreshold <= 0.0f) smashRatioThreshold = defaults.smashRatioThreshold;
+        smashRatioThreshold = Mathf.Clamp01(smashRatioThreshold);
+        if (smashCounterOffset <= 0.0f) smashCounterOffset = defaults.smashCounterOffset;
+        if (flatRatioThreshold <= 0.0f) flatRatioThreshold = defaults.flatRatioThreshold;
+        flatRatioThreshold = Mathf.Clamp01(flatRatioThreshold);
+        if (flatCounterOffset <= 0.0f) flatCounterOffset = defaults.flatCounterOffset;
+        if (dropRatioThreshold <= 0.0f) dropRatioThreshold = defaults.dropRatioThreshold;
+        dropRatioThreshold = Mathf.Clamp01(dropRatioThreshold);
+        if (dropCounterOffset <= 0.0f) dropCounterOffset = defaults.dropCounterOffset;
         pressureSmashChanceBonus = Mathf.Clamp01(pressureSmashChanceBonus);
         if (tacticalDropOpponentBackX <= 0.0f) tacticalDropOpponentBackX = defaults.tacticalDropOpponentBackX;
         if (tacticalDropMaxY <= 0.0f) tacticalDropMaxY = defaults.tacticalDropMaxY;
@@ -997,6 +1091,7 @@ public sealed class BalanceNetwork
     public float ballSpeedMultiplierMax = 1.5f;
     public float pingIntervalSeconds = 1.0f;
     public float pingRetrySeconds = 2.5f;
+    public float disconnectTimeoutSeconds = 6.0f;
 
     public void Normalize(BalanceNetwork defaults)
     {
@@ -1011,6 +1106,77 @@ public sealed class BalanceNetwork
         if (ballSpeedMultiplierMax < ballSpeedMultiplierMin) ballSpeedMultiplierMax = defaults.ballSpeedMultiplierMax;
         if (pingIntervalSeconds <= 0.0f) pingIntervalSeconds = defaults.pingIntervalSeconds;
         if (pingRetrySeconds <= pingIntervalSeconds) pingRetrySeconds = Mathf.Max(defaults.pingRetrySeconds, pingIntervalSeconds + 0.1f);
+        if (disconnectTimeoutSeconds <= pingRetrySeconds) disconnectTimeoutSeconds = Mathf.Max(defaults.disconnectTimeoutSeconds, pingRetrySeconds + 0.5f);
+    }
+}
+
+[Serializable]
+public sealed class BalanceUiThemeTuning
+{
+    public BalanceColor textPrimary = ColorValue(0.94f, 0.96f, 0.98f, 1.0f);
+    public BalanceColor textMuted = ColorValue(0.68f, 0.73f, 0.78f, 1.0f);
+    public BalanceColor infoPanel = ColorValue(0.035f, 0.045f, 0.055f, 0.97f);
+    public BalanceColor controlNormal = ColorValue(0.09f, 0.105f, 0.12f, 1.0f);
+    public BalanceColor controlHover = ColorValue(0.12f, 0.18f, 0.20f, 1.0f);
+    public BalanceColor controlActive = ColorValue(0.16f, 0.31f, 0.34f, 1.0f);
+    public BalanceColor fieldNormal = ColorValue(0.025f, 0.03f, 0.037f, 1.0f);
+    public BalanceColor accentPrimary = ColorValue(0.98f, 0.74f, 0.25f, 1.0f);
+    public BalanceColor accentSecondary = ColorValue(0.22f, 0.83f, 0.95f, 1.0f);
+    public BalanceColor sliderTrack = ColorValue(0.055f, 0.065f, 0.08f, 1.0f);
+    public int labelFontSize = 18;
+    public int buttonFontSize = 17;
+    public int textFieldFontSize = 16;
+    public int cornerRadius = 4;
+    public int borderWidth = 1;
+    public int horizontalPadding = 12;
+    public int verticalPadding = 6;
+    public int sliderThumbWidth = 16;
+    public int sliderThumbHeight = 22;
+
+    public void Normalize(BalanceUiThemeTuning defaults)
+    {
+        defaults = defaults ?? new BalanceUiThemeTuning();
+        textPrimary = ColorOrDefault(textPrimary, defaults.textPrimary);
+        textMuted = ColorOrDefault(textMuted, defaults.textMuted);
+        infoPanel = ColorOrDefault(infoPanel, defaults.infoPanel);
+        controlNormal = ColorOrDefault(controlNormal, defaults.controlNormal);
+        controlHover = ColorOrDefault(controlHover, defaults.controlHover);
+        controlActive = ColorOrDefault(controlActive, defaults.controlActive);
+        fieldNormal = ColorOrDefault(fieldNormal, defaults.fieldNormal);
+        accentPrimary = ColorOrDefault(accentPrimary, defaults.accentPrimary);
+        accentSecondary = ColorOrDefault(accentSecondary, defaults.accentSecondary);
+        sliderTrack = ColorOrDefault(sliderTrack, defaults.sliderTrack);
+        labelFontSize = NormalizeInt(labelFontSize, defaults.labelFontSize, 12, 28);
+        buttonFontSize = NormalizeInt(buttonFontSize, defaults.buttonFontSize, 12, 26);
+        textFieldFontSize = NormalizeInt(textFieldFontSize, defaults.textFieldFontSize, 12, 24);
+        cornerRadius = NormalizeIntAllowZero(cornerRadius, defaults.cornerRadius, 0, 8);
+        borderWidth = NormalizeInt(borderWidth, defaults.borderWidth, 1, 3);
+        horizontalPadding = NormalizeInt(horizontalPadding, defaults.horizontalPadding, 6, 24);
+        verticalPadding = NormalizeInt(verticalPadding, defaults.verticalPadding, 3, 14);
+        sliderThumbWidth = NormalizeInt(sliderThumbWidth, defaults.sliderThumbWidth, 10, 28);
+        sliderThumbHeight = NormalizeInt(sliderThumbHeight, defaults.sliderThumbHeight, 16, 32);
+    }
+
+    private static BalanceColor ColorValue(float r, float g, float b, float a)
+    {
+        return new BalanceColor { r = r, g = g, b = b, a = a };
+    }
+
+    private static BalanceColor ColorOrDefault(BalanceColor value, BalanceColor fallback)
+    {
+        return value.a <= 0.0f ? fallback : value;
+    }
+
+    private static int NormalizeInt(int value, int fallback, int min, int max)
+    {
+        if (value <= 0) value = fallback;
+        return Mathf.Clamp(value, min, max);
+    }
+
+    private static int NormalizeIntAllowZero(int value, int fallback, int min, int max)
+    {
+        if (value < 0) value = fallback;
+        return Mathf.Clamp(value, min, max);
     }
 }
 

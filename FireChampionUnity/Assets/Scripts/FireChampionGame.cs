@@ -1,7 +1,7 @@
 using System.Globalization;
 using UnityEngine;
 
-public sealed class FireChampionGame : MonoBehaviour
+public sealed partial class FireChampionGame : MonoBehaviour
 {
     private float CourtHalfWidth = 8.0f;
     private float GroundY = 0.0f;
@@ -31,6 +31,8 @@ public sealed class FireChampionGame : MonoBehaviour
     private FireChampionUiAssets uiAssets;
     private FireChampionCourtAssets courtAssets;
     private FireChampionCharacterAssets characterAssets;
+    private FireChampionCharacterAnimationAssets characterAnimationAssets;
+    private FireChampionFontAssets fontAssets;
     private readonly PracticeDrillState practiceDrill = new PracticeDrillState();
     private readonly HitTimingFeedback hitTimingFeedback = new HitTimingFeedback();
     private readonly PracticeSessionStats practiceSessionStats = new PracticeSessionStats();
@@ -60,6 +62,7 @@ public sealed class FireChampionGame : MonoBehaviour
     private bool waitingForServe;
     private Side server = Side.Left;
     private Side lastHitter = Side.Left;
+    private ShotType lastShot = ShotType.Flat;
     private bool matchOver;
     private bool lastMatchPlayerWon;
     private bool paused;
@@ -71,6 +74,7 @@ public sealed class FireChampionGame : MonoBehaviour
     private bool qaAutoPlay;
     private bool qaSuppressProfileSave;
     private bool qaShowTutorialCoachWhileFrozen;
+    private int qaSoakFixtureIndex;
     private float sandboxBallSpeed = 1.0f;
     private float sandboxEnergy = 1.0f;
     private float courtPhase;
@@ -80,13 +84,13 @@ public sealed class FireChampionGame : MonoBehaviour
     private Vector2 mainMenuScroll;
     private Vector2 infoScroll;
     private Vector2 settingsScroll;
+    private Vector2 networkMenuScroll;
     private Vector2 practiceToolsScroll;
     private Vector2 tournamentPanelScroll;
     private readonly TutorialProgressTracker tutorialProgress = new TutorialProgressTracker();
     private readonly FireChampionNetworkMatchSync networkMatchSync = new FireChampionNetworkMatchSync();
-    private float networkJumpPulseTimer;
-    private float networkSwingPulseTimer;
-    private float networkSkillPulseTimer;
+    private readonly FireChampionGuiTheme guiTheme = new FireChampionGuiTheme();
+    private readonly FireChampionInputPulseBuffer networkInputPulse = new FireChampionInputPulseBuffer();
 
     private void Awake()
     {
@@ -101,6 +105,9 @@ public sealed class FireChampionGame : MonoBehaviour
         uiAssets = FireChampionUiAssets.Load();
         courtAssets = FireChampionCourtAssets.Load();
         characterAssets = FireChampionCharacterAssets.Load();
+        characterAnimationAssets = FireChampionCharacterAnimationAssets.Load();
+        fontAssets = FireChampionFontAssets.Load();
+        fontAssets.WarmUp();
         balance = FireChampionBalanceConfig.Load();
         gameplay = balance.gameplay;
         ApplyGameplayTuning();
@@ -118,14 +125,22 @@ public sealed class FireChampionGame : MonoBehaviour
         ApplyQaCourtOverride(FireChampionQaLaunch.CourtIndexFromCommandLine());
         ApplyQaRoleOverride(FireChampionQaLaunch.LeftRoleIndexFromCommandLine(), FireChampionQaLaunch.RightRoleIndexFromCommandLine());
         rules = balance.StandardRules();
-        network = new DirectIpSession(balance.network.pingIntervalSeconds, balance.network.pingRetrySeconds);
+        network = new DirectIpSession(
+            balance.network.pingIntervalSeconds,
+            balance.network.pingRetrySeconds,
+            balance.network.disconnectTimeoutSeconds);
         StartMatch(GameMode.QuickAi);
         screen = ScreenState.MainMenu;
         ApplyQaLaunch(FireChampionQaLaunch.FromCommandLine());
+        ApplyQaAnimationState(FireChampionQaLaunch.AnimationStateFromCommandLine());
         ApplyQaCapture(FireChampionQaCapture.FromCommandLine());
         ApplyQaPerformance(FireChampionQaPerformance.FromCommandLine());
         ApplyQaSettingsSaveReload(FireChampionSettingsSaveReloadQa.FromCommandLine());
         ApplyQaAutoMatchStability(FireChampionAutoMatchStabilityQa.FromCommandLine());
+        ApplyQaLocalPvpFlow(FireChampionLocalPvpFlowQa.FromCommandLine());
+        ApplyQaModeFlow(FireChampionModeFlowQa.FromCommandLine());
+        ApplyQaNetworkPlayerFlow(FireChampionNetworkPlayerFlowQa.FromCommandLine());
+        ApplyQaContinuousMatchSoak(FireChampionContinuousMatchSoakQa.FromCommandLine());
     }
 
     private void ApplyGameplayTuning()
@@ -137,36 +152,12 @@ public sealed class FireChampionGame : MonoBehaviour
         ShuttleDrag = gameplay.court.shuttleDrag;
         sandboxBallSpeed = gameplay.practice.defaultBallSpeed;
         sandboxEnergy = gameplay.practice.defaultEnergyMultiplier;
-    }
-
-    private void ApplyQaRoleOverride(int leftRoleIndex, int rightRoleIndex)
-    {
-        if (profile == null || roster == null || roster.Length == 0)
-        {
-            return;
-        }
-
-        bool applied = false;
-        if (leftRoleIndex >= 0)
-        {
-            profile.selectedLeftCharacter = Mathf.Clamp(leftRoleIndex, 0, roster.Length - 1);
-            applied = true;
-        }
-
-        if (rightRoleIndex >= 0)
-        {
-            profile.selectedRightCharacter = Mathf.Clamp(rightRoleIndex, 0, roster.Length - 1);
-            applied = true;
-        }
-
-        if (applied)
-        {
-            qaSuppressProfileSave = true;
-        }
+        tutorialProgress.Configure(gameplay.tutorial.stuckHintDelaySeconds);
     }
 
     private void OnDestroy()
     {
+        guiTheme.Dispose();
         if (network != null)
         {
             network.Stop();
@@ -178,7 +169,10 @@ public sealed class FireChampionGame : MonoBehaviour
         }
 
         CommitPracticeSessionToProfile(false);
-        ProfileStore.Save(profile);
+        if (!ProfileStore.Save(profile))
+        {
+            Debug.LogError(FireChampionProfileSaveFeedback.Message(false, "", ProfileStore.LastStatus));
+        }
     }
 
     private void Update()
@@ -273,18 +267,25 @@ public sealed class FireChampionGame : MonoBehaviour
 
     private void OnGUI()
     {
+        GUISkin previousSkin = GUI.skin;
+        Color previousColor = GUI.color;
+        Color previousContentColor = GUI.contentColor;
+        Color previousBackgroundColor = GUI.backgroundColor;
+        BalanceUiThemeTuning uiTheme = gameplay == null || gameplay.visuals == null
+            ? null
+            : gameplay.visuals.uiTheme;
+        guiTheme.Apply(
+            previousSkin,
+            uiTheme,
+            profile != null && profile.highContrast,
+            fontAssets == null ? null : fontAssets.UiFont);
+        try
+        {
         if (!string.IsNullOrEmpty(rebindTarget))
         {
             CaptureRebindKey();
         }
 
-        GUI.skin.label.fontSize = 18;
-        GUI.skin.label.richText = true;
-        GUI.skin.label.wordWrap = true;
-        GUI.skin.button.fontSize = 17;
-        GUI.skin.box.fontSize = 17;
-        GUI.skin.box.richText = true;
-        GUI.skin.textField.fontSize = 16;
         HandleScreenEntry();
 
         bool matchView = screen == ScreenState.Playing || screen == ScreenState.Summary;
@@ -325,6 +326,14 @@ public sealed class FireChampionGame : MonoBehaviour
         }
 
         FireChampionQaCapture.NotifyGuiRepaintComplete();
+        }
+        finally
+        {
+            GUI.skin = previousSkin;
+            GUI.color = previousColor;
+            GUI.contentColor = previousContentColor;
+            GUI.backgroundColor = previousBackgroundColor;
+        }
     }
 
     private void HandleScreenEntry()
@@ -345,459 +354,6 @@ public sealed class FireChampionGame : MonoBehaviour
         }
 
         lastObservedScreen = screen;
-    }
-
-    private void ApplyQaLaunch(FireChampionQaScreen qaScreen)
-    {
-        if (qaScreen == FireChampionQaScreen.None)
-        {
-            return;
-        }
-
-        qaSuppressProfileSave = true;
-
-        if (qaScreen == FireChampionQaScreen.Settings)
-        {
-            PrepareQaSettings(FireChampionQaLaunch.SettingsStateFromCommandLine());
-            return;
-        }
-
-        if (qaScreen == FireChampionQaScreen.Network)
-        {
-            screen = ScreenState.Network;
-            return;
-        }
-
-        if (qaScreen == FireChampionQaScreen.LocalPvp)
-        {
-            StartMatch(GameMode.LocalPvp);
-            PrepareQaLocalPvp();
-            return;
-        }
-
-        if (qaScreen == FireChampionQaScreen.Practice)
-        {
-            StartMatch(GameMode.Practice);
-            return;
-        }
-
-        if (qaScreen == FireChampionQaScreen.Tutorial)
-        {
-            StartMatch(GameMode.Tutorial);
-            PrepareQaTutorialStep(FireChampionQaLaunch.TutorialStepIndexFromCommandLine());
-            return;
-        }
-
-        if (qaScreen == FireChampionQaScreen.Tournament)
-        {
-            FireChampionQaTournamentState tournamentState = FireChampionQaLaunch.TournamentStateFromCommandLine();
-            if (tournamentState == FireChampionQaTournamentState.ResumeMenu || tournamentState == FireChampionQaTournamentState.RestartConfirm)
-            {
-                PrepareQaTournamentMenu(tournamentState == FireChampionQaTournamentState.RestartConfirm);
-                return;
-            }
-
-            tournamentRound = Mathf.Clamp(tournamentRound, 0, TournamentProgression.RoundCount - 1);
-            StartMatch(GameMode.Tournament);
-            return;
-        }
-
-        if (qaScreen == FireChampionQaScreen.Pause)
-        {
-            StartMatch(GameMode.QuickAi);
-            paused = true;
-            return;
-        }
-
-        if (qaScreen == FireChampionQaScreen.Summary)
-        {
-            PrepareQaSummary(FireChampionQaLaunch.SummaryVariantFromCommandLine());
-            return;
-        }
-
-        if (qaScreen == FireChampionQaScreen.PlayedSummary)
-        {
-            PrepareQaPlayedSummary(FireChampionQaLaunch.SummaryVariantFromCommandLine());
-            return;
-        }
-
-        if (qaScreen == FireChampionQaScreen.VfxPreview)
-        {
-            StartMatch(GameMode.Practice);
-            PrepareQaVfxPreview();
-            return;
-        }
-
-        if (qaScreen == FireChampionQaScreen.QuickMatch)
-        {
-            StartMatch(GameMode.QuickAi);
-            PrepareQaQuickMatch();
-            return;
-        }
-
-        if (qaScreen == FireChampionQaScreen.AutoMatch)
-        {
-            StartMatch(GameMode.QuickAi);
-            PrepareQaAutoMatch();
-            return;
-        }
-
-        if (qaScreen == FireChampionQaScreen.NetworkWaiting)
-        {
-            StartMatch(GameMode.NetworkHost);
-            return;
-        }
-
-        if (qaScreen == FireChampionQaScreen.NetworkConnected)
-        {
-            PrepareQaNetworkConnected();
-        }
-    }
-
-    private void ApplyQaCourtOverride(int courtIndex)
-    {
-        if (courtIndex < 0 || profile == null || courts == null || courts.Length == 0)
-        {
-            return;
-        }
-
-        profile.selectedCourt = Mathf.Clamp(courtIndex, 0, courts.Length - 1);
-    }
-
-    private void ApplyQaCapture(FireChampionQaCaptureConfig config)
-    {
-        if (config == null || !config.IsRequested)
-        {
-            return;
-        }
-
-        qaSuppressProfileSave = true;
-        Texture2D qaCourtTexture = courtAssets == null || profile == null
-            ? null
-            : courtAssets.Background(profile.selectedCourt);
-        Debug.Log(
-            "Fire Champion QA capture state: court=" + (profile == null ? -1 : profile.selectedCourt) +
-            ", backgroundLoaded=" + (qaCourtTexture != null) +
-            ", background=" + (qaCourtTexture == null ? "none" : qaCourtTexture.name));
-        StartCoroutine(FireChampionQaCapture.CaptureAndMaybeQuit(config));
-    }
-
-    private void ApplyQaPerformance(FireChampionQaPerformanceConfig config)
-    {
-        if (config == null || !config.IsRequested)
-        {
-            return;
-        }
-
-        qaSuppressProfileSave = true;
-        StartCoroutine(FireChampionQaPerformance.RunAndMaybeQuit(config));
-    }
-
-    private void ApplyQaSettingsSaveReload(FireChampionSettingsSaveReloadQaConfig config)
-    {
-        if (config == null || !config.IsRequested)
-        {
-            return;
-        }
-
-        qaSuppressProfileSave = true;
-        StartCoroutine(FireChampionSettingsSaveReloadQa.RunAndMaybeQuit(config));
-    }
-
-    private void ApplyQaAutoMatchStability(FireChampionAutoMatchStabilityQaConfig config)
-    {
-        if (config == null || !config.IsRequested)
-        {
-            return;
-        }
-
-        qaSuppressProfileSave = true;
-        StartMatch(GameMode.QuickAi);
-        PrepareQaAutoMatch();
-        StartCoroutine(FireChampionAutoMatchStabilityQa.RunAndMaybeQuit(config, CaptureAutoMatchStabilitySample));
-    }
-
-    private void PrepareQaSummary(FireChampionQaSummaryVariant variant)
-    {
-        if (variant == FireChampionQaSummaryVariant.TournamentFinalWin)
-        {
-            tournamentRound = TournamentProgression.RoundCount - 1;
-            StartMatch(GameMode.Tournament);
-        }
-        else if (variant == FireChampionQaSummaryVariant.NetworkClient)
-        {
-            StartMatch(GameMode.NetworkClient);
-        }
-        else
-        {
-            StartMatch(GameMode.QuickAi);
-        }
-
-        bool playerWon = variant != FireChampionQaSummaryVariant.Loss;
-        leftScore = playerWon ? rules.pointsToWin : Mathf.Max(0, rules.pointsToWin - 2);
-        rightScore = playerWon ? Mathf.Max(0, rules.pointsToWin - 2) : rules.pointsToWin;
-        stats.longestRally = 7;
-        stats.smashWinners = playerWon ? 2 : 1;
-        stats.errors = playerWon ? 3 : 6;
-        stats.skillsUsed = 2;
-        stats.serveFaults = 1;
-        matchOver = true;
-        lastMatchPlayerWon = playerWon;
-        waitingForServe = false;
-        qaFreezeMatch = true;
-        summaryTitle = playerWon ? "胜利!" : "惜败";
-        if (variant == FireChampionQaSummaryVariant.TournamentFinalWin)
-        {
-            summaryDetails = "QA 锦标赛终局 · 比分 " + leftScore + ":" + rightScore;
-        }
-        else if (variant == FireChampionQaSummaryVariant.NetworkClient)
-        {
-            summaryDetails = "QA 联机结算 · 比分 " + leftScore + ":" + rightScore;
-        }
-        else if (variant == FireChampionQaSummaryVariant.Loss)
-        {
-            summaryDetails = "QA 失败结算 · 比分 " + leftScore + ":" + rightScore;
-        }
-        else
-        {
-            summaryDetails = "QA 结算预览 · 比分 " + leftScore + ":" + rightScore;
-        }
-
-        screen = ScreenState.Summary;
-    }
-
-    private void PrepareQaPlayedSummary(FireChampionQaSummaryVariant variant)
-    {
-        bool tournamentFinal = variant == FireChampionQaSummaryVariant.TournamentFinalWin;
-        bool playerWon = variant != FireChampionQaSummaryVariant.Loss;
-        if (tournamentFinal)
-        {
-            tournamentRound = TournamentProgression.RoundCount - 1;
-            profile.StartTournamentRun(TournamentProgression.RoundCount);
-            profile.SetTournamentResumeRound(tournamentRound, TournamentProgression.RoundCount);
-            StartMatch(GameMode.Tournament);
-        }
-        else
-        {
-            StartMatch(GameMode.QuickAi);
-        }
-
-        qaFreezeMatch = true;
-        waitingForServe = false;
-        paused = false;
-        leftScore = playerWon ? Mathf.Max(0, rules.pointsToWin - 1) : Mathf.Max(0, rules.pointsToWin - 2);
-        rightScore = playerWon ? Mathf.Max(0, rules.pointsToWin - 2) : Mathf.Max(0, rules.pointsToWin - 1);
-        leftGames = tournamentFinal ? 1 : 0;
-        rightGames = 0;
-        lastHitter = playerWon ? Side.Left : Side.Right;
-        shuttle.position = playerWon ? new Vector2(1.8f, 0.62f) : new Vector2(-1.8f, 0.62f);
-        shuttle.velocity = playerWon ? new Vector2(3.2f, -2.2f) : new Vector2(-3.2f, -2.2f);
-        stats.rallyHits = 6;
-        stats.longestRally = 6;
-        stats.smashes = 2;
-        stats.skillsUsed = 1;
-        stats.errors = 2;
-        ScorePoint(playerWon ? Side.Left : Side.Right, tournamentFinal ? "QA 锦标赛冠军赛点" : "QA 真实流程赛点");
-        qaFreezeMatch = true;
-    }
-
-    private void PrepareQaTournamentMenu(bool showRestartConfirm)
-    {
-        profile.StartTournamentRun(TournamentProgression.RoundCount);
-        profile.SetTournamentResumeRound(Mathf.Min(1, TournamentProgression.RoundCount - 1), TournamentProgression.RoundCount);
-        confirmTournamentRestart = showRestartConfirm;
-        tournamentRound = profile.CurrentTournamentRound(TournamentProgression.RoundCount);
-        paused = false;
-        matchOver = false;
-        waitingForServe = true;
-        screen = ScreenState.MainMenu;
-        mainMenuScroll = new Vector2(0.0f, 520.0f);
-        lastObservedScreen = ScreenState.MainMenu;
-    }
-
-    private void PrepareQaSettings(FireChampionQaSettingsState settingsState)
-    {
-        screen = ScreenState.Settings;
-        if (settingsState == FireChampionQaSettingsState.Bottom)
-        {
-            settingsScroll = new Vector2(0.0f, 520.0f);
-            lastObservedScreen = ScreenState.Settings;
-        }
-    }
-
-    private void PrepareQaNetworkConnected()
-    {
-        StartMatch(GameMode.NetworkHost);
-        network.SeedConnectedDiagnosticsForQa("QA 已连接客机 · 诊断预览");
-        qaFreezeMatch = true;
-        waitingForServe = false;
-        bannerTimer = 0.0f;
-    }
-
-    private void PrepareQaVfxPreview()
-    {
-        waitingForServe = false;
-        paused = false;
-        qaFreezeMatch = true;
-        leftPlayer.x = -2.65f;
-        leftPlayer.y = 0.72f;
-        leftPlayer.vy = 3.2f;
-        leftPlayer.grounded = false;
-        leftPlayer.facing = 1;
-        leftPlayer.energy = gameplay.energy.ultimateCost;
-        leftPlayer.swingTimer = gameplay.swing.swingPoseTimer;
-        rightPlayer.x = 2.65f;
-        rightPlayer.y = 0.0f;
-        rightPlayer.facing = -1;
-        rightPlayer.energy = gameplay.energy.skillCost;
-        rightPlayer.swingTimer = gameplay.swing.swingPoseTimer;
-        shuttle.position = new Vector2(0.15f, 1.85f);
-        shuttle.velocity = new Vector2(3.2f, -1.0f);
-        shuttle.spin = 0.7f;
-        vfxSystem.Clear();
-        vfxSystem.SpawnHit(new Vector2(-2.2f, 1.3f), ShotType.Flat, true, ActorAccent(leftPlayer), leftPlayer.facing, gameplay.feedback);
-        vfxSystem.SpawnHit(new Vector2(0.05f, 1.75f), ShotType.Smash, true, ActorAccent(rightPlayer), rightPlayer.facing, gameplay.feedback);
-        vfxSystem.SpawnSkill(new Vector2(-2.65f, 0.92f), ActorAccent(leftPlayer), leftPlayer.facing, gameplay.feedback);
-        vfxSystem.SpawnScore(new Vector2(2.15f, 0.42f), ActorAccent(rightPlayer), true, gameplay.feedback);
-        ShowBanner("QA VFX 预览: 击球/扣杀/技能/得分反馈");
-    }
-
-    private void PrepareQaQuickMatch()
-    {
-        paused = false;
-        GameInput serveInput = new GameInput { vertical = 1 };
-        Serve(leftPlayer, serveInput);
-        ShowBanner("QA 快速比赛: 自动发球烟测");
-    }
-
-    private void PrepareQaLocalPvp()
-    {
-        paused = false;
-        qaFreezeMatch = true;
-        waitingForServe = false;
-        server = Side.Left;
-        leftPlayer.x = -CourtHalfWidth * 0.56f;
-        leftPlayer.y = GroundY;
-        leftPlayer.facing = 1;
-        rightPlayer.x = CourtHalfWidth * 0.56f;
-        rightPlayer.y = GroundY;
-        rightPlayer.facing = -1;
-        shuttle.position = new Vector2(0.2f, NetHeight + 1.1f);
-        shuttle.velocity = new Vector2(4.8f, 1.2f);
-        shuttle.spin = 0.9f;
-        ShowBanner("QA 本地双人: 双方手动输入模式");
-    }
-
-    private void PrepareQaTutorialStep(int requestedStep)
-    {
-        if (requestedStep < 0)
-        {
-            return;
-        }
-
-        int targetStep = Mathf.Clamp(requestedStep, 0, TutorialCoachData.StepCount);
-        int baselineSkillUses = CurrentTutorialSkillUses();
-        tutorialProgress.Reset(baselineSkillUses);
-        paused = false;
-        qaFreezeMatch = true;
-        qaShowTutorialCoachWhileFrozen = true;
-        waitingForServe = true;
-        server = Side.Left;
-        lastHitter = Side.Right;
-        leftInput = new GameInput();
-        rightInput = new GameInput();
-
-        if (targetStep >= 1)
-        {
-            tutorialProgress.RecordInput(new GameInput { horizontal = 1, jumpPressed = true });
-            tutorialProgress.Evaluate(true, Side.Right, baselineSkillUses);
-        }
-
-        if (targetStep >= 2)
-        {
-            waitingForServe = false;
-            lastHitter = Side.Left;
-            tutorialProgress.Evaluate(false, Side.Left, baselineSkillUses);
-        }
-
-        if (targetStep >= 3)
-        {
-            tutorialProgress.RecordLeftHit(ShotType.Flat);
-            tutorialProgress.Evaluate(false, Side.Left, baselineSkillUses);
-        }
-
-        if (targetStep >= 4)
-        {
-            tutorialProgress.RecordLeftHit(ShotType.Smash);
-            tutorialProgress.Evaluate(false, Side.Left, baselineSkillUses);
-        }
-
-        if (targetStep >= TutorialCoachData.StepCount && stats != null)
-        {
-            stats.skillsUsed = baselineSkillUses + 1;
-            tutorialProgress.Evaluate(false, Side.Left, stats.skillsUsed);
-        }
-
-        waitingForServe = targetStep <= 1;
-        lastHitter = targetStep >= 2 ? Side.Left : Side.Right;
-        leftPlayer.x = -CourtHalfWidth * 0.52f;
-        leftPlayer.y = GroundY;
-        leftPlayer.facing = 1;
-        leftPlayer.energy = targetStep >= 4 ? gameplay.energy.skillCost : gameplay.energy.skillCost * 0.55f;
-        rightPlayer.x = CourtHalfWidth * 0.48f;
-        rightPlayer.y = GroundY;
-        rightPlayer.facing = -1;
-        TutorialCoachStep step = tutorialProgress.CurrentStep;
-        shuttle.position = step.markerWorld + new Vector2(0.28f, 0.25f);
-        shuttle.velocity = Vector2.zero;
-        shuttle.spin = targetStep >= 3 ? 0.8f : 0.2f;
-
-        if (targetStep >= TutorialCoachData.StepCount)
-        {
-            ShowBanner("QA 教程完成: 完成提示预览");
-        }
-        else
-        {
-            ShowBanner("QA 教程步骤 " + (targetStep + 1) + "/" + TutorialCoachData.StepCount + ": " + step.title);
-        }
-    }
-
-    private void PrepareQaAutoMatch()
-    {
-        qaAutoPlay = true;
-        paused = false;
-        GameInput serveInput = new GameInput { vertical = 1 };
-        Serve(leftPlayer, serveInput);
-        ShowBanner("QA 自动对局: 长运行烟测");
-    }
-
-    private FireChampionAutoMatchStabilitySample CaptureAutoMatchStabilitySample()
-    {
-        FireChampionAutoMatchStabilitySample sample = new FireChampionAutoMatchStabilitySample();
-        sample.screen = screen;
-        sample.mode = mode;
-        sample.leftScore = leftScore;
-        sample.rightScore = rightScore;
-        sample.leftGames = leftGames;
-        sample.rightGames = rightGames;
-        sample.rallyHits = stats == null ? 0 : stats.rallyHits;
-        sample.longestRally = stats == null ? 0 : stats.longestRally;
-        sample.errors = stats == null ? 0 : stats.errors;
-        sample.skillsUsed = stats == null ? 0 : stats.skillsUsed;
-        sample.serveFaults = stats == null ? 0 : stats.serveFaults;
-        sample.waitingForServe = waitingForServe;
-        sample.matchOver = matchOver;
-        sample.paused = paused;
-        sample.qaAutoPlay = qaAutoPlay;
-        sample.shuttleX = shuttle.position.x;
-        sample.shuttleY = shuttle.position.y;
-        sample.shuttleVx = shuttle.velocity.x;
-        sample.shuttleVy = shuttle.velocity.y;
-        sample.leftX = leftPlayer == null ? 0.0f : leftPlayer.x;
-        sample.leftY = leftPlayer == null ? 0.0f : leftPlayer.y;
-        sample.rightX = rightPlayer == null ? 0.0f : rightPlayer.x;
-        sample.rightY = rightPlayer == null ? 0.0f : rightPlayer.y;
-        return sample;
     }
 
     private void DrawMenuBackdrop()
@@ -830,6 +386,8 @@ public sealed class FireChampionGame : MonoBehaviour
             roster = roster,
             courts = courts,
             cosmetics = cosmetics,
+            uiTheme = gameplay.visuals.uiTheme,
+            highContrast = profile.highContrast,
             showAbilitiesInPvp = showAbilitiesInPvp,
             showCourtRulesInPvp = showCourtRulesInPvp,
             confirmTournamentRestart = confirmTournamentRestart,
@@ -854,27 +412,27 @@ public sealed class FireChampionGame : MonoBehaviour
         if (action == FireChampionMainMenuAction.SelectLeftCharacter && roster.Length > 0)
         {
             profile.selectedLeftCharacter = (profile.selectedLeftCharacter + 1) % roster.Length;
-            ProfileStore.Save(profile);
+            TrySaveProfile();
         }
         else if (action == FireChampionMainMenuAction.SelectRightCharacter && roster.Length > 0)
         {
             profile.selectedRightCharacter = (profile.selectedRightCharacter + 1) % roster.Length;
-            ProfileStore.Save(profile);
+            TrySaveProfile();
         }
         else if (action == FireChampionMainMenuAction.SelectLeftCosmetic && cosmetics.Length > 0)
         {
             profile.selectedLeftCosmetic = (profile.selectedLeftCosmetic + 1) % cosmetics.Length;
-            ProfileStore.Save(profile);
+            TrySaveProfile();
         }
         else if (action == FireChampionMainMenuAction.SelectRightCosmetic && cosmetics.Length > 0)
         {
             profile.selectedRightCosmetic = (profile.selectedRightCosmetic + 1) % cosmetics.Length;
-            ProfileStore.Save(profile);
+            TrySaveProfile();
         }
         else if (action == FireChampionMainMenuAction.SelectCourt && courts.Length > 0)
         {
             profile.selectedCourt = (profile.selectedCourt + 1) % courts.Length;
-            ProfileStore.Save(profile);
+            TrySaveProfile();
         }
         else if (action == FireChampionMainMenuAction.QuickAi)
         {
@@ -918,9 +476,39 @@ public sealed class FireChampionGame : MonoBehaviour
         }
         else if (action == FireChampionMainMenuAction.Quit)
         {
-            ProfileStore.Save(profile);
+            TrySaveProfile("", false);
             Application.Quit();
         }
+    }
+
+    private bool TrySaveProfile(string successMessage = "", bool showBanner = true)
+    {
+        if (qaSuppressProfileSave)
+        {
+            return true;
+        }
+
+        bool succeeded = ProfileStore.Save(profile);
+        string message = FireChampionProfileSaveFeedback.Message(succeeded, successMessage, ProfileStore.LastStatus);
+        if (!succeeded)
+        {
+            Debug.LogError(message);
+        }
+
+        if (showBanner && (!succeeded || !string.IsNullOrWhiteSpace(successMessage)))
+        {
+            ShowBanner(message);
+        }
+
+        return succeeded;
+    }
+
+    private void AppendProfileSaveFailureToSummary()
+    {
+        string failure = FireChampionProfileSaveFeedback.Message(false, "", ProfileStore.LastStatus);
+        summaryDetails = string.IsNullOrWhiteSpace(summaryDetails)
+            ? failure
+            : summaryDetails + "\n" + failure;
     }
 
     private void NormalizeProfile()
@@ -960,16 +548,14 @@ public sealed class FireChampionGame : MonoBehaviour
     {
         if (action == FireChampionSettingsPanelAction.SaveSettings)
         {
-            ProfileStore.Save(profile);
-            ShowBanner("设置已保存");
+            TrySaveProfile("设置已保存");
             return;
         }
 
         if (action == FireChampionSettingsPanelAction.ResetAiMemory)
         {
             profile.ResetAiMemory();
-            ProfileStore.Save(profile);
-            ShowBanner("AI 记忆已重置");
+            TrySaveProfile("AI 记忆已重置");
             return;
         }
 
@@ -978,22 +564,23 @@ public sealed class FireChampionGame : MonoBehaviour
             profile.p1 = KeyBinding.DefaultP1();
             profile.p2 = KeyBinding.DefaultP2();
             rebindTarget = "";
-            ProfileStore.Save(profile);
+            TrySaveProfile("键位已重置");
             return;
         }
 
         if (action == FireChampionSettingsPanelAction.ClearPracticeHistory)
         {
             profile.ResetPracticeHistory();
-            ProfileStore.Save(profile);
-            ShowBanner("练习历史已清空");
+            TrySaveProfile("练习历史已清空");
             return;
         }
 
         if (action == FireChampionSettingsPanelAction.MainMenu)
         {
-            ProfileStore.Save(profile);
-            screen = ScreenState.MainMenu;
+            if (TrySaveProfile())
+            {
+                screen = ScreenState.MainMenu;
+            }
         }
     }
 
@@ -1002,6 +589,7 @@ public sealed class FireChampionGame : MonoBehaviour
         FireChampionNetworkMenuResult result = FireChampionNetworkMenuRenderer.Draw(new FireChampionNetworkMenuContext
         {
             pixel = pixel,
+            scroll = networkMenuScroll,
             portText = portText,
             joinIp = joinIp,
             rules = networkRules,
@@ -1013,6 +601,7 @@ public sealed class FireChampionGame : MonoBehaviour
 
         portText = result.portText;
         joinIp = result.joinIp;
+        networkMenuScroll = result.scroll;
         ApplyNetworkMenuAction(result.action);
     }
 
@@ -1094,7 +683,12 @@ public sealed class FireChampionGame : MonoBehaviour
 
         if (networkWaiting)
         {
-            FireChampionNetworkWaitingAction action = FireChampionOverlayRenderer.DrawNetworkWaiting(pixel, layout, network.Status, network.Diagnostics.BuildSummary(network.IsConnected));
+            FireChampionNetworkWaitingAction action = FireChampionOverlayRenderer.DrawNetworkWaiting(
+                pixel,
+                layout,
+                network.Phase,
+                network.Status,
+                network.Diagnostics.BuildSummary(network.IsConnected));
             if (action == FireChampionNetworkWaitingAction.Cancel)
             {
                 network.Stop();
@@ -1159,7 +753,7 @@ public sealed class FireChampionGame : MonoBehaviour
     {
         if (action == FireChampionPracticePanelAction.NewTarget)
         {
-            practiceDrill.RandomizeTarget(CourtHalfWidth);
+            practiceDrill.RandomizeTarget(CourtHalfWidth, gameplay.practice);
             ShowBanner("练习目标已更新");
             return;
         }
@@ -1259,9 +853,18 @@ public sealed class FireChampionGame : MonoBehaviour
     {
         if (action == FireChampionSummaryAction.NextTournamentMatch)
         {
+            string profileBeforeAdvance = JsonUtility.ToJson(profile);
+            int roundBeforeAdvance = tournamentRound;
             tournamentRound++;
             profile.SetTournamentResumeRound(tournamentRound, TournamentProgression.RoundCount);
-            ProfileStore.Save(profile);
+            if (!TrySaveProfile("", false))
+            {
+                tournamentRound = roundBeforeAdvance;
+                profile = JsonUtility.FromJson<ProfileData>(profileBeforeAdvance);
+                NormalizeProfile();
+                AppendProfileSaveFailureToSummary();
+                return;
+            }
             StartMatch(GameMode.Tournament);
         }
         else if (action == FireChampionSummaryAction.RestartTournament)
@@ -1314,6 +917,7 @@ public sealed class FireChampionGame : MonoBehaviour
             courtSceneTexture = courtAssets == null ? null : courtAssets.Background(profile.selectedCourt),
             courtBackdropTexture = uiAssets == null ? null : uiAssets.CourtBadge(profile.selectedCourt),
             characterAssets = characterAssets,
+            characterAnimationAssets = characterAnimationAssets,
             gameplay = gameplay,
             roster = roster,
             courts = courts,
@@ -1394,6 +998,7 @@ public sealed class FireChampionGame : MonoBehaviour
         qaShowTutorialCoachWhileFrozen = false;
         qaAutoPlay = false;
         confirmTournamentRestart = false;
+        networkInputPulse.Reset();
         mode = nextMode;
         if (mode == GameMode.NetworkClient)
         {
@@ -1449,10 +1054,16 @@ public sealed class FireChampionGame : MonoBehaviour
 
     private void StartNewTournamentRun()
     {
+        string profileBeforeRestart = JsonUtility.ToJson(profile);
         confirmTournamentRestart = false;
         tournamentRound = 0;
         profile.StartTournamentRun(TournamentProgression.RoundCount);
-        ProfileStore.Save(profile);
+        if (!TrySaveProfile())
+        {
+            profile = JsonUtility.FromJson<ProfileData>(profileBeforeRestart);
+            NormalizeProfile();
+            return;
+        }
         StartMatch(GameMode.Tournament);
     }
 
@@ -1466,8 +1077,14 @@ public sealed class FireChampionGame : MonoBehaviour
         }
 
         tournamentRound = profile.CurrentTournamentRound(TournamentProgression.RoundCount);
+        string profileBeforeResume = JsonUtility.ToJson(profile);
         profile.SetTournamentResumeRound(tournamentRound, TournamentProgression.RoundCount);
-        ProfileStore.Save(profile);
+        if (!TrySaveProfile())
+        {
+            profile = JsonUtility.FromJson<ProfileData>(profileBeforeResume);
+            NormalizeProfile();
+            return;
+        }
         StartMatch(GameMode.Tournament);
     }
 
@@ -1495,7 +1112,7 @@ public sealed class FireChampionGame : MonoBehaviour
     private void ResetPracticeDrill()
     {
         CommitPracticeSessionToProfile(true);
-        practiceDrill.Reset(CourtHalfWidth);
+        practiceDrill.Reset(CourtHalfWidth, gameplay.practice);
         hitTimingFeedback.Reset();
         practiceShotTimeline.Reset();
         practiceSessionStats.BeginNewSession();
@@ -1511,7 +1128,7 @@ public sealed class FireChampionGame : MonoBehaviour
         bool committed = practiceSessionStats.CommitToProfile(profile, practiceDrill, hitTimingFeedback);
         if (committed && saveImmediately)
         {
-            ProfileStore.Save(profile);
+            return TrySaveProfile();
         }
 
         return committed;
@@ -1551,6 +1168,7 @@ public sealed class FireChampionGame : MonoBehaviour
         waitingForServe = true;
         server = servingSide;
         lastHitter = servingSide;
+        lastShot = ShotType.Flat;
         shuttle = new ShuttleState();
         PlayerActor p = servingSide == Side.Left ? leftPlayer : rightPlayer;
         shuttle.position = RacketPosition(p);
@@ -1567,6 +1185,7 @@ public sealed class FireChampionGame : MonoBehaviour
     private void UpdatePlayer(PlayerActor p, GameInput input, float dt)
     {
         CharacterConfig cfg = roster[p.characterIndex];
+        p.visualMoveDirection = Mathf.Clamp(input.horizontal, -1, 1);
         float speed = cfg.moveSpeed;
         if (p.skillTimer > 0 && cfg.code == "DASH")
         {
@@ -1648,7 +1267,7 @@ public sealed class FireChampionGame : MonoBehaviour
             stats.skillsUsed++;
             ShowBanner(roster[p.characterIndex].code + " 满能量强化");
             PlayTone(FireChampionAudioCue.Ultimate, gameplay.audio.ultimate);
-            vfxSystem.SpawnSkill(new Vector2(p.x, p.y + 0.95f), ActorAccent(p), p.facing, gameplay.feedback);
+            vfxSystem.SpawnSkill(new Vector2(p.x, p.y + gameplay.feedback.skillVfxWorldYOffset), ActorAccent(p), p.facing, gameplay.feedback);
         }
         else if (p.energy >= gameplay.energy.skillCost)
         {
@@ -1669,7 +1288,7 @@ public sealed class FireChampionGame : MonoBehaviour
 
             ShowBanner(roster[p.characterIndex].code + " 小技能");
             PlayTone(FireChampionAudioCue.Skill, gameplay.audio.skill);
-            vfxSystem.SpawnSkill(new Vector2(p.x, p.y + 0.95f), ActorAccent(p), p.facing, gameplay.feedback);
+            vfxSystem.SpawnSkill(new Vector2(p.x, p.y + gameplay.feedback.skillVfxWorldYOffset), ActorAccent(p), p.facing, gameplay.feedback);
         }
     }
 
@@ -1719,14 +1338,14 @@ public sealed class FireChampionGame : MonoBehaviour
         if (CrossedNetTooLow(old, shuttle.position))
         {
             stats.errors++;
-            ScorePoint(Opposite(lastHitter), "触网");
+            ScorePoint(Opposite(lastHitter), FireChampionRallyEndReason.Net);
             return;
         }
 
         if (rules.outOfBounds && Mathf.Abs(shuttle.position.x) > CourtHalfWidth + gameplay.court.outOfBoundsMargin)
         {
             stats.errors++;
-            ScorePoint(Opposite(lastHitter), "界外");
+            ScorePoint(Opposite(lastHitter), FireChampionRallyEndReason.Out);
             return;
         }
 
@@ -1734,7 +1353,7 @@ public sealed class FireChampionGame : MonoBehaviour
         {
             Side landedSide = shuttle.position.x < 0 ? Side.Left : Side.Right;
             stats.errors++;
-            ScorePoint(Opposite(landedSide), "落地");
+            ScorePoint(Opposite(landedSide), FireChampionRallyEndReason.Landing);
         }
     }
 
@@ -1743,6 +1362,7 @@ public sealed class FireChampionGame : MonoBehaviour
         waitingForServe = false;
         StartSwing(p, gameplay.swing.serveActiveWindow, gameplay.swing.serveCooldown);
         lastHitter = p.side;
+        lastShot = ShotType.Flat;
         int dir = p.side == Side.Left ? 1 : -1;
         float high = input.vertical > 0 ? gameplay.shot.serveHighLift : gameplay.shot.serveNormalLift;
         float forward = input.vertical < 0 ? gameplay.shot.serveDownForward : gameplay.shot.serveNormalForward;
@@ -1805,7 +1425,7 @@ public sealed class FireChampionGame : MonoBehaviour
         vfxSystem.SpawnHit(racket, shot, goodTiming, ActorAccent(p), p.facing, gameplay.feedback);
         if (mode == GameMode.Practice && p.side == Side.Left)
         {
-            hitTimingFeedback.RecordHit(hitDistance, hitRadius, shot, goodTiming);
+            hitTimingFeedback.RecordHit(hitDistance, hitRadius, shot, goodTiming, gameplay.practice.sweetSpotRadiusRatio);
             practiceShotTimeline.RecordContact(shot, hitTimingFeedback.LastQualityPercent, hitTimingFeedback.LastFeedback, hitTimingFeedback.LastHint, gameplay.practice.timelineCapacity);
         }
 
@@ -1840,32 +1460,14 @@ public sealed class FireChampionGame : MonoBehaviour
     private ShotType ChooseShotType(PlayerActor p, GameInput input)
     {
         CharacterConfig cfg = roster[p.characterIndex];
-        if (input.vertical > 0)
-        {
-            return ShotType.High;
-        }
-
-        if (input.dropIntent)
-        {
-            return ShotType.Drop;
-        }
-
-        if (input.vertical < 0 && shuttle.position.y > gameplay.shot.smashInputHeight)
-        {
-            return ShotType.Smash;
-        }
-
-        if (input.vertical < 0 && cfg.code == "HEAVY" && rules.abilitiesEnabled && (p.skillTimer > 0 || p.ultimateTimer > 0) && shuttle.position.y > gameplay.shot.heavySkillSmashHeight)
-        {
-            return ShotType.Smash;
-        }
-
-        if (cfg.code == "TRICK" && p.skillTimer > 0)
-        {
-            return ShotType.Drop;
-        }
-
-        return ShotType.Flat;
+        return FireChampionShotSelector.Resolve(
+            input,
+            cfg.code,
+            rules.abilitiesEnabled,
+            p.skillTimer > 0,
+            p.ultimateTimer > 0,
+            shuttle.position.y,
+            gameplay.shot);
     }
 
     private void ApplyShot(PlayerActor p, ShotType shot, bool goodTiming, GameInput input)
@@ -1985,6 +1587,7 @@ public sealed class FireChampionGame : MonoBehaviour
 
         shuttle.position = RacketPosition(p) + new Vector2(dir * gameplay.shot.hitPositionForwardOffset, gameplay.shot.hitPositionYOffset);
         lastHitter = p.side;
+        lastShot = shot;
         if (shot == ShotType.Smash)
         {
             stats.smashes++;
@@ -2048,14 +1651,15 @@ public sealed class FireChampionGame : MonoBehaviour
         screenShakeTimer = Mathf.Max(screenShakeTimer, duration);
     }
 
-    private void ScorePoint(Side scorer, string reason)
+    private void ScorePoint(Side scorer, FireChampionRallyEndReason reason, string qaDetail = "")
     {
+        string reasonText = FireChampionRallyEndReasonRules.DisplayText(reason, qaDetail);
         if (mode == GameMode.Practice || mode == GameMode.Tutorial)
         {
             bool practiceFeedbackShown = mode == GameMode.Practice && TryEvaluatePracticeLanding(reason);
             if (mode == GameMode.Tutorial)
             {
-                tutorialProgress.MarkFailure(reason);
+                tutorialProgress.MarkFailure(reasonText);
             }
 
             BeginServe(Side.Left);
@@ -2065,7 +1669,7 @@ public sealed class FireChampionGame : MonoBehaviour
             }
             else
             {
-                ShowBanner((mode == GameMode.Tutorial ? "教程重置: " : "练习重置: ") + reason);
+                ShowBanner((mode == GameMode.Tutorial ? "教程重置: " : "练习重置: ") + reasonText);
             }
 
             return;
@@ -2085,7 +1689,12 @@ public sealed class FireChampionGame : MonoBehaviour
             rightScore++;
         }
 
-        bool smashWinner = lastHitter == scorer && shuttle.velocity.y < -1.0f;
+        bool smashWinner = FireChampionMatchRules.IsSmashWinner(
+            lastShot,
+            lastHitter,
+            scorer,
+            shuttle.velocity.y,
+            gameplay.shot.smashWinnerDownwardVelocity);
         if (smashWinner)
         {
             stats.smashWinners++;
@@ -2094,7 +1703,7 @@ public sealed class FireChampionGame : MonoBehaviour
         PlayTone(scorer == Side.Left ? FireChampionAudioCue.ScoreLeft : FireChampionAudioCue.ScoreRight, scorer == Side.Left ? gameplay.audio.scoreLeft : gameplay.audio.scoreRight);
         TriggerScreenShake(smashWinner ? gameplay.feedback.smashScoreShakeMagnitude : gameplay.feedback.scoreShakeMagnitude, gameplay.feedback.scoreShakeDuration);
         vfxSystem.SpawnScore(shuttle.position, scorer == Side.Left ? ActorAccent(leftPlayer) : ActorAccent(rightPlayer), smashWinner, gameplay.feedback);
-        ShowBanner((scorer == Side.Left ? "P1" : "P2") + " 得分 · " + reason);
+        ShowBanner((scorer == Side.Left ? "P1" : "P2") + " 得分 · " + reasonText);
 
         if (FireChampionMatchRules.IsGameWon(rules, leftScore, rightScore))
         {
@@ -2113,14 +1722,14 @@ public sealed class FireChampionGame : MonoBehaviour
         BeginServe(scorer);
     }
 
-    private bool TryEvaluatePracticeLanding(string reason)
+    private bool TryEvaluatePracticeLanding(FireChampionRallyEndReason reason)
     {
-        if (reason != "落地")
+        if (!FireChampionRallyEndReasonRules.IsPracticeLanding(reason))
         {
             return false;
         }
 
-        bool evaluated = practiceDrill.TryEvaluateLanding(shuttle.position.x, lastHitter, CourtHalfWidth);
+        bool evaluated = practiceDrill.TryEvaluateLanding(shuttle.position.x, lastHitter, CourtHalfWidth, gameplay.practice);
         if (evaluated)
         {
             practiceShotTimeline.RecordTargetResult(practiceDrill.LastTargetHit, practiceDrill.LastTargetMiss);
@@ -2142,12 +1751,17 @@ public sealed class FireChampionGame : MonoBehaviour
         matchOver = true;
         FireChampionMatchCompletion completion = FireChampionMatchFlow.ApplyCompletedMatch(profile, mode, tournamentRound, winner, leftScore, rightScore, leftGames, rightGames, stats);
         lastMatchPlayerWon = completion.playerWon;
+        bool profileSaveSucceeded = true;
         if (!qaSuppressProfileSave)
         {
-            ProfileStore.Save(profile);
+            profileSaveSucceeded = TrySaveProfile("", false);
         }
         summaryTitle = completion.summaryTitle;
         summaryDetails = completion.summaryDetails;
+        if (!profileSaveSucceeded)
+        {
+            AppendProfileSaveFailureToSummary();
+        }
 
         screen = ScreenState.Summary;
         if (mode == GameMode.NetworkHost)
@@ -2224,7 +1838,9 @@ public sealed class FireChampionGame : MonoBehaviour
         FireChampionAiDecision decision = FireChampionAiController.BuildInput(ai, opponent, context);
         if (decision.showAdaptationBanner)
         {
-            ShowBanner(FireChampionAiController.AdaptationBanner);
+            ShowBanner(string.IsNullOrEmpty(decision.adaptationBannerText)
+                ? FireChampionAiController.AdaptationBanner
+                : decision.adaptationBannerText);
         }
 
         return decision.input;
@@ -2244,7 +1860,7 @@ public sealed class FireChampionGame : MonoBehaviour
 
         CourtConfig court = courts[profile.selectedCourt];
         float wave = Mathf.Sin(courtPhase * court.period);
-        return new Vector2(wave * court.windX, Mathf.Cos(courtPhase * court.period * 0.7f) * court.windY);
+        return new Vector2(wave * court.windX, Mathf.Cos(courtPhase * court.period * gameplay.court.windVerticalPhaseMultiplier) * court.windY);
     }
 
     private bool CrossedNetTooLow(Vector2 oldPosition, Vector2 newPosition)
@@ -2273,16 +1889,7 @@ public sealed class FireChampionGame : MonoBehaviour
 
     private void UpdateNetworkClient(float dt)
     {
-        GameInput input = FireChampionInputMapper.Read(profile.p2);
-        if (input.jumpPressed) networkJumpPulseTimer = gameplay.swing.networkJumpPulseTime;
-        if (input.swingPressed) networkSwingPulseTimer = gameplay.swing.networkSwingPulseTime;
-        if (input.skillPressed) networkSkillPulseTimer = gameplay.swing.networkSkillPulseTime;
-        networkJumpPulseTimer = Mathf.Max(0, networkJumpPulseTimer - dt);
-        networkSwingPulseTimer = Mathf.Max(0, networkSwingPulseTimer - dt);
-        networkSkillPulseTimer = Mathf.Max(0, networkSkillPulseTimer - dt);
-        input.jumpPressed = networkJumpPulseTimer > 0;
-        input.swingPressed = networkSwingPulseTimer > 0;
-        input.skillPressed = networkSkillPulseTimer > 0;
+        GameInput input = ReadNetworkClientInput(dt);
         network.SendInput(input);
         ReceiveNetworkSnapshot();
     }
@@ -2342,11 +1949,24 @@ public sealed class FireChampionGame : MonoBehaviour
         s.errors = safeStats.errors;
         s.skillsUsed = safeStats.skillsUsed;
         s.serveFaults = safeStats.serveFaults;
+        s.leftVy = leftPlayer.vy;
+        s.leftGrounded = leftPlayer.grounded;
+        s.leftSwingTimer = leftPlayer.swingTimer;
+        s.leftVisualMoveDirection = leftPlayer.visualMoveDirection;
+        s.rightVy = rightPlayer.vy;
+        s.rightGrounded = rightPlayer.grounded;
+        s.rightSwingTimer = rightPlayer.swingTimer;
+        s.rightVisualMoveDirection = rightPlayer.visualMoveDirection;
         return s;
     }
 
     private void ApplySnapshot(GameSnapshot s)
     {
+        if (!FireChampionNetworkProtocol.IsSnapshotWithinEnvelope(s))
+        {
+            return;
+        }
+
         FireChampionNetworkMatchTransition networkTransition = mode == GameMode.NetworkClient
             ? networkMatchSync.Observe(s)
             : new FireChampionNetworkMatchTransition();
@@ -2356,6 +1976,28 @@ public sealed class FireChampionGame : MonoBehaviour
         rightPlayer.x = s.rightX;
         rightPlayer.y = s.rightY;
         rightPlayer.facing = s.rightFacing;
+        if (s.hasAnimationState)
+        {
+            leftPlayer.vy = s.leftVy;
+            leftPlayer.grounded = s.leftGrounded;
+            leftPlayer.swingTimer = Mathf.Max(0.0f, s.leftSwingTimer);
+            leftPlayer.visualMoveDirection = Mathf.Clamp(s.leftVisualMoveDirection, -1, 1);
+            rightPlayer.vy = s.rightVy;
+            rightPlayer.grounded = s.rightGrounded;
+            rightPlayer.swingTimer = Mathf.Max(0.0f, s.rightSwingTimer);
+            rightPlayer.visualMoveDirection = Mathf.Clamp(s.rightVisualMoveDirection, -1, 1);
+        }
+        else
+        {
+            leftPlayer.vy = 0.0f;
+            leftPlayer.grounded = leftPlayer.y <= GroundY + 0.01f;
+            leftPlayer.swingTimer = 0.0f;
+            leftPlayer.visualMoveDirection = 0;
+            rightPlayer.vy = 0.0f;
+            rightPlayer.grounded = rightPlayer.y <= GroundY + 0.01f;
+            rightPlayer.swingTimer = 0.0f;
+            rightPlayer.visualMoveDirection = 0;
+        }
         shuttle.position = new Vector2(s.ballX, s.ballY);
         shuttle.velocity = new Vector2(s.ballVx, s.ballVy);
         if (s.hasMetadata)
@@ -2429,7 +2071,10 @@ public sealed class FireChampionGame : MonoBehaviour
                     summaryDetails = completion.summaryDetails;
                     if (!qaSuppressProfileSave)
                     {
-                        ProfileStore.Save(profile);
+                        if (!TrySaveProfile("", false))
+                        {
+                            AppendProfileSaveFailureToSummary();
+                        }
                     }
                 }
                 else
@@ -2505,7 +2150,7 @@ public sealed class FireChampionGame : MonoBehaviour
 
         if (FireChampionInputMapper.Assign(profile, rebindTarget, key))
         {
-            ProfileStore.Save(profile);
+            TrySaveProfile();
         }
         rebindTarget = "";
     }

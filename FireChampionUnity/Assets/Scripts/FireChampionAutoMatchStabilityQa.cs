@@ -301,12 +301,6 @@ public static class FireChampionAutoMatchStabilityQa
         }
 
         string reportPath = config.reportPath;
-        string directory = Path.GetDirectoryName(reportPath);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
         FireChampionAutoMatchStabilityQaResult result = new FireChampionAutoMatchStabilityQaResult();
         result.targetDurationSeconds = ParseDuration(config.durationSeconds.ToString(CultureInfo.InvariantCulture), 60.0f);
 
@@ -324,8 +318,10 @@ public static class FireChampionAutoMatchStabilityQa
         }
 
         result.FinalizeAssessment();
-        File.WriteAllText(reportPath, ReportText(result), Encoding.UTF8);
-        Debug.Log("Fire Champion auto-match stability QA report written: " + reportPath);
+        if (FireChampionQaReportWriter.TryWriteAllText("auto-match stability", reportPath, ReportText(result)))
+        {
+            Debug.Log("Fire Champion auto-match stability QA report written: " + reportPath);
+        }
 
         if (config.quitAfterReport)
         {

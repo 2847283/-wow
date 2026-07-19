@@ -12,6 +12,7 @@ public enum FireChampionNetworkMenuAction
 public struct FireChampionNetworkMenuContext
 {
     public Texture2D pixel;
+    public Vector2 scroll;
     public string portText;
     public string joinIp;
     public RulesetConfig rules;
@@ -23,6 +24,7 @@ public struct FireChampionNetworkMenuContext
 
 public struct FireChampionNetworkMenuResult
 {
+    public Vector2 scroll;
     public string portText;
     public string joinIp;
     public FireChampionNetworkMenuAction action;
@@ -47,13 +49,17 @@ public static class FireChampionNetworkMenuRenderer
         BalanceNetwork tuning = context.tuning ?? new BalanceNetwork();
         FireChampionNetworkMenuResult result = new FireChampionNetworkMenuResult
         {
+            scroll = context.scroll,
             portText = SafeText(context.portText, tuning.defaultPort.ToString(CultureInfo.InvariantCulture)),
             joinIp = SafeText(context.joinIp, "127.0.0.1"),
             action = FireChampionNetworkMenuAction.None
         };
 
-        FireChampionGuiDrawing.DrawPanel(context.pixel, 42, 34, 560, 520, MenuPanel);
-        GUILayout.BeginArea(new Rect(66, 60, 510, 470));
+        Rect panel = PanelRect(Screen.width, Screen.height);
+        Rect content = ContentRect(panel);
+        FireChampionGuiDrawing.DrawPanel(context.pixel, panel.x, panel.y, panel.width, panel.height, MenuPanel);
+        GUILayout.BeginArea(content);
+        result.scroll = GUILayout.BeginScrollView(result.scroll, false, true, GUIStyle.none, GUI.skin.verticalScrollbar);
         GUILayout.Label("<size=28><b>好友直连 / 局域网 IP</b></size>");
         GUILayout.Label("首版目标：同一局域网或可直连公网 IP。未来可替换为中继/房间码。");
         GUILayout.Space(8);
@@ -84,8 +90,21 @@ public static class FireChampionNetworkMenuRenderer
         {
             result.action = FireChampionNetworkMenuAction.MainMenu;
         }
+        GUILayout.EndScrollView();
         GUILayout.EndArea();
         return result;
+    }
+
+    public static Rect PanelRect(float screenWidth, float screenHeight)
+    {
+        float width = Mathf.Max(360.0f, Mathf.Min(560.0f, screenWidth - 84.0f));
+        float height = Mathf.Max(320.0f, screenHeight - 68.0f);
+        return new Rect(42.0f, 34.0f, width, height);
+    }
+
+    public static Rect ContentRect(Rect panel)
+    {
+        return new Rect(panel.x + 24.0f, panel.y + 26.0f, panel.width - 48.0f, panel.height - 50.0f);
     }
 
     public static void DrawDiagnostics(FireChampionNetworkDiagnosticsContext context)

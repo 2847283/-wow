@@ -65,6 +65,8 @@
     "smashCounterOffset": 0.38,
     "flatRatioThreshold": 0.38,
     "flatCounterOffset": 0.22,
+    "dropRatioThreshold": 0.38,
+    "dropCounterOffset": 0.40,
     "randomMistakeChanceEasy": 0.48,
     "randomMistakeChanceHard": 0.06,
     "randomErrorEasy": 0.9,
@@ -164,7 +166,8 @@
     "ballSpeedMultiplierMin": 0.75,
     "ballSpeedMultiplierMax": 1.5,
     "pingIntervalSeconds": 1.0,
-    "pingRetrySeconds": 2.5
+    "pingRetrySeconds": 2.5,
+    "disconnectTimeoutSeconds": 6.0
   },
   "gameplay": {
     "court": {
@@ -189,7 +192,8 @@
       "predictionIterations": 160,
       "predictionGroundY": 0.35,
       "predictionInnerClamp": 1.0,
-      "predictionBackMargin": 0.8
+      "predictionBackMargin": 0.8,
+      "windVerticalPhaseMultiplier": 0.7
     },
     "practice": {
       "defaultBallSpeed": 1.0,
@@ -198,7 +202,14 @@
       "ballSpeedMax": 1.8,
       "energyMultiplierMin": 0.5,
       "energyMultiplierMax": 3.0,
-      "timelineCapacity": 6
+      "timelineCapacity": 6,
+      "targetRadius": 0.85,
+      "targetMinX": 2.0,
+      "targetBackMargin": 1.0,
+      "sweetSpotRadiusRatio": 0.28
+    },
+    "tutorial": {
+      "stuckHintDelaySeconds": 7.5
     },
     "audio": {
       "ultimate": {
@@ -252,9 +263,43 @@
       "smashVfxRadius": 44.0,
       "scoreVfxRadius": 54.0,
       "skillVfxRadius": 42.0,
-      "maxVfxEvents": 48
+      "maxVfxEvents": 48,
+      "skillVfxWorldYOffset": 0.95
     },
     "visuals": {
+      "uiTheme": {
+        "textPrimary": { "r": 0.94, "g": 0.96, "b": 0.98, "a": 1.0 },
+        "textMuted": { "r": 0.68, "g": 0.73, "b": 0.78, "a": 1.0 },
+        "infoPanel": { "r": 0.035, "g": 0.045, "b": 0.055, "a": 0.97 },
+        "controlNormal": { "r": 0.09, "g": 0.105, "b": 0.12, "a": 1.0 },
+        "controlHover": { "r": 0.12, "g": 0.18, "b": 0.20, "a": 1.0 },
+        "controlActive": { "r": 0.16, "g": 0.31, "b": 0.34, "a": 1.0 },
+        "fieldNormal": { "r": 0.025, "g": 0.03, "b": 0.037, "a": 1.0 },
+        "accentPrimary": { "r": 0.98, "g": 0.74, "b": 0.25, "a": 1.0 },
+        "accentSecondary": { "r": 0.22, "g": 0.83, "b": 0.95, "a": 1.0 },
+        "sliderTrack": { "r": 0.055, "g": 0.065, "b": 0.08, "a": 1.0 },
+        "labelFontSize": 18,
+        "buttonFontSize": 17,
+        "textFieldFontSize": 16,
+        "cornerRadius": 4,
+        "borderWidth": 1,
+        "horizontalPadding": 12,
+        "verticalPadding": 6,
+        "sliderThumbWidth": 16,
+        "sliderThumbHeight": 22
+      },
+      "characterAnimation": {
+        "idleFps": 7.0,
+        "footworkFps": 11.0,
+        "spriteHeightWorld": 3.1,
+        "spriteMinPixels": 150.0,
+        "spriteMaxPixels": 245.0,
+        "takeoffHeight": 0.24,
+        "apexVelocity": 1.0,
+        "fallVelocity": -1.0,
+        "swingHandOffsetX": 0.44,
+        "swingHandOffsetY": 1.18
+      },
       "courtSurfaceTopY": 2.8,
       "courtStripeCount": 7,
       "courtTopHighlightAlpha": 0.035,
@@ -395,7 +440,8 @@
       "trickUltimateSpinBonus": 1.75,
       "trickUltimateLiftBonus": 1.0,
       "hitPositionForwardOffset": 0.18,
-      "hitPositionYOffset": 0.02
+      "hitPositionYOffset": 0.02,
+      "smashWinnerDownwardVelocity": -1.0
     }
   },
   "characters": [

@@ -8,16 +8,22 @@ public sealed class FireChampionNetworkLoopbackQaResult
     public bool passed;
     public string failure = "";
     public int port;
+    public int secondPort;
+    public int thirdPort;
     public double elapsedSeconds;
     public bool hostConnected;
     public bool clientConnected;
     public bool inputReachedHost;
     public bool snapshotReachedClient;
     public bool pingPongObserved;
+    public bool malformedPacketsRejected;
+    public bool remoteDisconnectDetected;
+    public bool silenceTimeoutDetected;
+    public bool recoveryAfterFailurePassed;
     public bool reconnectPassed;
     public int roundsCompleted;
-    public int secondPort;
     public int requiredBurstPackets;
+    public int malformedPacketsObserved;
     public NetworkDiagnosticsSnapshot hostDiagnostics;
     public NetworkDiagnosticsSnapshot clientDiagnostics;
 
@@ -25,14 +31,20 @@ public sealed class FireChampionNetworkLoopbackQaResult
     {
         return "port=" + port
             + ", secondPort=" + secondPort
+            + ", thirdPort=" + thirdPort
             + ", elapsedSeconds=" + Math.Round(elapsedSeconds, 3)
             + ", roundsCompleted=" + roundsCompleted
             + ", reconnectPassed=" + reconnectPassed
+            + ", recoveryAfterFailurePassed=" + recoveryAfterFailurePassed
             + ", hostConnected=" + hostConnected
             + ", clientConnected=" + clientConnected
             + ", inputReachedHost=" + inputReachedHost
             + ", snapshotReachedClient=" + snapshotReachedClient
             + ", pingPongObserved=" + pingPongObserved
+            + ", malformedPacketsRejected=" + malformedPacketsRejected
+            + ", malformedPacketsObserved=" + malformedPacketsObserved
+            + ", remoteDisconnectDetected=" + remoteDisconnectDetected
+            + ", silenceTimeoutDetected=" + silenceTimeoutDetected
             + ", hostSentSnapshots=" + Count(hostDiagnostics, NetworkPacketKind.Snapshot, true)
             + ", hostReceivedInputs=" + Count(hostDiagnostics, NetworkPacketKind.Input, false)
             + ", clientSentInputs=" + Count(clientDiagnostics, NetworkPacketKind.Input, true)
@@ -81,7 +93,7 @@ public sealed class FireChampionNetworkLoopbackQaResult
 public static class FireChampionNetworkLoopbackQa
 {
     private const int DefaultTimeoutMs = 3000;
-    private const int RequiredRounds = 2;
+    private const int RequiredRounds = 3;
     private const int RequiredBurstPackets = 8;
 
     private sealed class RoundResult
@@ -93,6 +105,7 @@ public static class FireChampionNetworkLoopbackQa
         public bool inputReachedHost;
         public bool snapshotReachedClient;
         public bool pingPongObserved;
+        public bool malformedPacketsRejected;
         public NetworkDiagnosticsSnapshot hostDiagnostics;
         public NetworkDiagnosticsSnapshot clientDiagnostics;
     }
@@ -107,8 +120,8 @@ public static class FireChampionNetworkLoopbackQa
         FireChampionNetworkLoopbackQaResult result = new FireChampionNetworkLoopbackQaResult();
         result.requiredBurstPackets = RequiredBurstPackets;
 
-        DirectIpSession host = new DirectIpSession(0.05f, 0.15f);
-        DirectIpSession client = new DirectIpSession(0.05f, 0.15f);
+        DirectIpSession host = new DirectIpSession(0.05f, 0.15f, 0.45f);
+        DirectIpSession client = new DirectIpSession(0.05f, 0.15f, 0.45f);
         DateTime started = DateTime.UtcNow;
         GameInput expectedInput = CreateExpectedInput();
         GameSnapshot expectedSnapshot = CreateExpectedSnapshot();
@@ -121,11 +134,24 @@ public static class FireChampionNetworkLoopbackQa
             bool everyRoundPingPassed = true;
             for (int round = 0; round < RequiredRounds; round++)
             {
-                int port = FindAvailableLoopbackPort();
-                if (round == 0) result.port = port;
-                else result.secondPort = port;
+                if (round > 0)
+                {
+                    host.Stop();
+                    client.Stop();
+                    Thread.Sleep(20);
+                }
 
-                RoundResult roundResult = RunRound(host, client, port, timeoutMs, expectedInput, expectedSnapshot);
+                int port = FindAvailableLoopbackPort();
+                SetRoundPort(result, round, port);
+                RoundResult roundResult = RunRound(
+                    host,
+                    client,
+                    port,
+                    timeoutMs,
+                    expectedInput,
+                    expectedSnapshot,
+                    round == 0);
+
                 result.hostDiagnostics = roundResult.hostDiagnostics;
                 result.clientDiagnostics = roundResult.clientDiagnostics;
                 everyRoundConnected &= roundResult.hostConnected && roundResult.clientConnected;
@@ -139,10 +165,35 @@ public static class FireChampionNetworkLoopbackQa
                     break;
                 }
 
+                if (round == 0)
+                {
+                    result.malformedPacketsRejected = roundResult.malformedPacketsRejected;
+                    result.malformedPacketsObserved = MalformedCount(roundResult.hostDiagnostics)
+                        + MalformedCount(roundResult.clientDiagnostics);
+                    client.Stop();
+                    result.remoteDisconnectDetected = WaitForDisconnected(host, timeoutMs, false);
+                    if (!result.remoteDisconnectDetected)
+                    {
+                        result.failure = "Round 1 failed: host did not observe the remote close.";
+                        break;
+                    }
+                }
+                else if (round == 1)
+                {
+                    client.SetAutoPongForQa(false);
+                    result.silenceTimeoutDetected = WaitForDisconnected(host, timeoutMs, true);
+                    if (!result.silenceTimeoutDetected)
+                    {
+                        result.failure = "Round 2 failed: host did not enter the silence-timeout state.";
+                        break;
+                    }
+                }
+                else
+                {
+                    result.recoveryAfterFailurePassed = true;
+                }
+
                 result.roundsCompleted++;
-                host.Stop();
-                client.Stop();
-                Thread.Sleep(15);
             }
 
             result.hostConnected = everyRoundConnected;
@@ -152,16 +203,20 @@ public static class FireChampionNetworkLoopbackQa
             result.pingPongObserved = everyRoundPingPassed;
             result.reconnectPassed = result.roundsCompleted == RequiredRounds;
             result.passed = result.reconnectPassed
+                && result.recoveryAfterFailurePassed
                 && result.hostConnected
                 && result.clientConnected
                 && result.inputReachedHost
                 && result.snapshotReachedClient
-                && result.pingPongObserved;
+                && result.pingPongObserved
+                && result.malformedPacketsRejected
+                && result.remoteDisconnectDetected
+                && result.silenceTimeoutDetected;
             result.elapsedSeconds = (DateTime.UtcNow - started).TotalSeconds;
 
             if (!result.passed && string.IsNullOrEmpty(result.failure))
             {
-                result.failure = "Loopback reconnect sequence did not complete all required rounds.";
+                result.failure = "Loopback resilience sequence did not complete all required rounds.";
             }
         }
         catch (Exception e)
@@ -186,11 +241,13 @@ public static class FireChampionNetworkLoopbackQa
         int port,
         int timeoutMs,
         GameInput expectedInput,
-        GameSnapshot expectedSnapshot)
+        GameSnapshot expectedSnapshot,
+        bool injectMalformedPackets)
     {
         RoundResult result = new RoundResult();
         DateTime started = DateTime.UtcNow;
         DateTime lastPayloadSend = DateTime.MinValue;
+        bool malformedPacketsSent = false;
 
         try
         {
@@ -203,11 +260,20 @@ public static class FireChampionNetworkLoopbackQa
                 host.Tick();
                 client.Tick();
 
-                if (host.IsConnected && client.IsConnected && ShouldSendPayload(lastPayloadSend))
+                if (host.IsConnected && client.IsConnected)
                 {
-                    client.SendInput(expectedInput);
-                    host.SendSnapshot(expectedSnapshot);
-                    lastPayloadSend = DateTime.UtcNow;
+                    if (injectMalformedPackets && !malformedPacketsSent)
+                    {
+                        SendMalformedPackets(host, client);
+                        malformedPacketsSent = true;
+                    }
+
+                    if (ShouldSendPayload(lastPayloadSend))
+                    {
+                        client.SendInput(expectedInput);
+                        host.SendSnapshot(expectedSnapshot);
+                        lastPayloadSend = DateTime.UtcNow;
+                    }
                 }
 
                 if (!result.inputReachedHost && InputMatches(host.RemoteInput, expectedInput))
@@ -227,6 +293,9 @@ public static class FireChampionNetworkLoopbackQa
                 result.clientDiagnostics = client.Diagnostics.Capture();
                 result.pingPongObserved = PingPongObserved(result.hostDiagnostics)
                     || PingPongObserved(result.clientDiagnostics);
+                result.malformedPacketsRejected = !injectMalformedPackets
+                    || (MalformedCount(result.hostDiagnostics) >= 4
+                        && MalformedCount(result.clientDiagnostics) >= 2);
 
                 bool burstCompleted = result.hostDiagnostics.receivedInputs >= RequiredBurstPackets
                     && result.clientDiagnostics.receivedSnapshots >= RequiredBurstPackets;
@@ -235,6 +304,7 @@ public static class FireChampionNetworkLoopbackQa
                     && result.inputReachedHost
                     && result.snapshotReachedClient
                     && result.pingPongObserved
+                    && result.malformedPacketsRejected
                     && burstCompleted)
                 {
                     result.passed = true;
@@ -244,7 +314,7 @@ public static class FireChampionNetworkLoopbackQa
                 Thread.Sleep(5);
             }
 
-            result.failure = "Did not exchange the required burst and ping/pong traffic before timeout.";
+            result.failure = "Did not exchange the required valid, malformed, and ping/pong traffic before timeout.";
         }
         catch (Exception e)
         {
@@ -254,6 +324,46 @@ public static class FireChampionNetworkLoopbackQa
         result.hostDiagnostics = result.hostDiagnostics ?? host.Diagnostics.Capture();
         result.clientDiagnostics = result.clientDiagnostics ?? client.Diagnostics.Capture();
         return result;
+    }
+
+    private static void SendMalformedPackets(DirectIpSession host, DirectIpSession client)
+    {
+        client.SendRawLineForQa("I|2,0,0,0,0,0");
+        client.SendRawLineForQa("P|bad|0");
+        client.SendRawLineForQa("X|unknown");
+        client.SendRawLineForQa("S|" + CreateExpectedSnapshot().Encode());
+        host.SendRawLineForQa("S|not-a-snapshot");
+        host.SendRawLineForQa("I|" + CreateExpectedInput().Encode());
+    }
+
+    private static bool WaitForDisconnected(DirectIpSession host, int timeoutMs, bool requireTimeoutStatus)
+    {
+        DateTime started = DateTime.UtcNow;
+        while ((DateTime.UtcNow - started).TotalMilliseconds < timeoutMs)
+        {
+            host.Tick();
+            if (!host.IsConnected && host.Phase == DirectIpConnectionPhase.Disconnected)
+            {
+                return !requireTimeoutStatus
+                    || host.Status.IndexOf("超时", StringComparison.Ordinal) >= 0;
+            }
+
+            Thread.Sleep(5);
+        }
+
+        return false;
+    }
+
+    private static void SetRoundPort(FireChampionNetworkLoopbackQaResult result, int round, int port)
+    {
+        if (round == 0) result.port = port;
+        else if (round == 1) result.secondPort = port;
+        else result.thirdPort = port;
+    }
+
+    private static int MalformedCount(NetworkDiagnosticsSnapshot diagnostics)
+    {
+        return diagnostics == null ? 0 : diagnostics.malformedPackets;
     }
 
     private static bool ShouldSendPayload(DateTime lastSendUtc)
@@ -327,14 +437,22 @@ public static class FireChampionNetworkLoopbackQa
             hardCap = 11,
             bestOf = 1,
             outOfBounds = true,
-            matchWinner = 1,
+            matchWinner = -1,
             rallyHits = 7,
             longestRally = 11,
             smashes = 3,
             smashWinners = 2,
             errors = 4,
             skillsUsed = 5,
-            serveFaults = 1
+            serveFaults = 1,
+            leftVy = 4.25f,
+            leftGrounded = false,
+            leftSwingTimer = 0.18f,
+            leftVisualMoveDirection = 1,
+            rightVy = -2.5f,
+            rightGrounded = false,
+            rightSwingTimer = 0.07f,
+            rightVisualMoveDirection = -1
         };
     }
 
@@ -394,7 +512,16 @@ public static class FireChampionNetworkLoopbackQa
             && actual.smashWinners == expected.smashWinners
             && actual.errors == expected.errors
             && actual.skillsUsed == expected.skillsUsed
-            && actual.serveFaults == expected.serveFaults;
+            && actual.serveFaults == expected.serveFaults
+            && actual.hasAnimationState
+            && Nearly(actual.leftVy, expected.leftVy)
+            && actual.leftGrounded == expected.leftGrounded
+            && Nearly(actual.leftSwingTimer, expected.leftSwingTimer)
+            && actual.leftVisualMoveDirection == expected.leftVisualMoveDirection
+            && Nearly(actual.rightVy, expected.rightVy)
+            && actual.rightGrounded == expected.rightGrounded
+            && Nearly(actual.rightSwingTimer, expected.rightSwingTimer)
+            && actual.rightVisualMoveDirection == expected.rightVisualMoveDirection;
     }
 
     private static bool PingPongObserved(NetworkDiagnosticsSnapshot diagnostics)

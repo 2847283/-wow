@@ -39,19 +39,19 @@ public struct FireChampionHudLayout
 public static class FireChampionHudRenderer
 {
     private const float ScorePanelWidth = 560.0f;
-    private const float ScorePanelHeight = 78.0f;
+    private const float ScorePanelHeight = 84.0f;
     private const float ScorePanelTop = 14.0f;
     private const float EnergyPanelWidth = 208.0f;
-    private const float EnergyPanelHeight = 54.0f;
+    private const float EnergyPanelHeight = 56.0f;
     private const float EnergyPanelInset = 38.0f;
     private const float WideEnergyTop = 32.0f;
-    private const float NarrowEnergyTop = 102.0f;
+    private const float NarrowEnergyTop = 108.0f;
     private const float NarrowHudWidth = 1120.0f;
     private const float EnergyContentLeft = 10.0f;
     private const float EnergyContentRight = 20.0f;
-    private const float EnergyTitleTop = 4.0f;
-    private const float EnergyTitleHeight = 22.0f;
-    private const float EnergySegmentTop = 32.0f;
+    private const float EnergyTitleTop = 1.0f;
+    private const float EnergyTitleHeight = 30.0f;
+    private const float EnergySegmentTop = 36.0f;
     private const float EnergySegmentHeight = 12.0f;
     private const float EnergySegmentGap = 8.0f;
 
@@ -74,6 +74,25 @@ public static class FireChampionHudRenderer
             panelRect.y + EnergyTitleTop,
             panelRect.width - EnergyContentLeft - EnergyContentRight,
             EnergyTitleHeight);
+    }
+
+    public static Rect PlayerNameRect(Rect scorePanel, bool leftSide)
+    {
+        return new Rect(
+            scorePanel.x + (leftSide ? 22.0f : 368.0f),
+            scorePanel.y + 5.0f,
+            170.0f,
+            38.0f);
+    }
+
+    public static Rect ScoreTextRect(Rect scorePanel)
+    {
+        return new Rect(scorePanel.x + 206.0f, scorePanel.y + 1.0f, 150.0f, 42.0f);
+    }
+
+    public static Rect ModeTextRect(Rect scorePanel)
+    {
+        return new Rect(scorePanel.x + 112.0f, scorePanel.y + 43.0f, 336.0f, 30.0f);
     }
 
     public static Rect EnergySegmentBandRect(Rect panelRect)
@@ -111,17 +130,29 @@ public static class FireChampionHudRenderer
         DrawRect(context, new Rect(layout.scorePanel.xMax - 116, layout.scorePanel.y, 116, 4), context.rightAccent);
 
         string setText = context.rules.bestOf > 1 ? " 局 " + context.leftGames + ":" + context.rightGames : "";
-        GUI.Label(new Rect(boardX + 22, 29, 170, 23), "<b>" + SafeText(context.leftDisplayName, "P1") + "</b>  " + SafeRosterCode(context, context.leftPlayer));
-        GUI.Label(new Rect(boardX + 368, 29, 170, 23), "<b>" + SafeText(context.rightDisplayName, "P2") + "</b>  " + SafeRosterCode(context, context.rightPlayer));
-        GUI.Label(new Rect(boardX + 206, 23, 150, 35), "<size=29><b>" + context.leftScore + "  :  " + context.rightScore + "</b></size>");
-        GUI.Label(new Rect(boardX + 185, 59, 330, 22), SafeText(context.modeName, "比赛") + SafeText(context.tournamentSuffix, "") + " · " + SafeCourtName(context) + setText + " · ESC 暂停");
+        DrawHudLabel(
+            PlayerNameRect(layout.scorePanel, true),
+            "<b>" + SafeText(context.leftDisplayName, "P1") + "</b>  " + SafeRosterCode(context, context.leftPlayer),
+            TextAnchor.MiddleLeft);
+        DrawHudLabel(
+            PlayerNameRect(layout.scorePanel, false),
+            "<b>" + SafeText(context.rightDisplayName, "P2") + "</b>  " + SafeRosterCode(context, context.rightPlayer),
+            TextAnchor.MiddleLeft);
+        DrawHudLabel(
+            ScoreTextRect(layout.scorePanel),
+            "<size=29><b>" + context.leftScore + "  :  " + context.rightScore + "</b></size>",
+            TextAnchor.MiddleCenter);
+        DrawHudLabel(
+            ModeTextRect(layout.scorePanel),
+            SafeText(context.modeName, "比赛") + SafeText(context.tournamentSuffix, "") + " · " + SafeCourtName(context) + setText + " · ESC 暂停",
+            TextAnchor.MiddleCenter);
 
         DrawEnergyBar(context, layout.leftEnergyPanel, context.leftPlayer, context.leftAccent);
         DrawEnergyBar(context, layout.rightEnergyPanel, context.rightPlayer, context.rightAccent);
 
         if (!layout.narrowHud && (context.mode == GameMode.NetworkHost || context.mode == GameMode.NetworkClient))
         {
-            GUI.Label(layout.networkLabel, "网络: " + SafeText(context.networkStatus, "未连接"));
+            DrawHudLabel(layout.networkLabel, "网络: " + SafeText(context.networkStatus, "未连接"), TextAnchor.MiddleRight);
         }
     }
 
@@ -137,7 +168,7 @@ public static class FireChampionHudRenderer
         float y = panelRect.y;
         DrawRect(context, new Rect(x + 4, y + 5, panelRect.width, panelRect.height), new Color(0, 0, 0, 0.22f));
         DrawPanel(context, x, y, panelRect.width, panelRect.height, panel);
-        GUI.Label(EnergyTitleRect(panelRect), "<size=14><b>" + SafeRosterCode(context, player) + "</b> 能量</size>");
+        DrawHudLabel(EnergyTitleRect(panelRect), "<size=14><b>" + SafeRosterCode(context, player) + "</b> 能量</size>", TextAnchor.MiddleLeft);
 
         int segmentCount = Mathf.Max(1, Mathf.RoundToInt(context.gameplay.energy.maxEnergy));
         for (int i = 0; i < segmentCount; i++)
@@ -207,6 +238,21 @@ public static class FireChampionHudRenderer
     private static string SafeText(string value, string fallback)
     {
         return string.IsNullOrEmpty(value) ? fallback : value;
+    }
+
+    private static void DrawHudLabel(Rect rect, string text, TextAnchor alignment)
+    {
+        GUIStyle style = GUI.skin.label;
+        TextAnchor previousAlignment = style.alignment;
+        TextClipping previousClipping = style.clipping;
+        bool previousWordWrap = style.wordWrap;
+        style.alignment = alignment;
+        style.clipping = TextClipping.Clip;
+        style.wordWrap = false;
+        GUI.Label(rect, text, style);
+        style.alignment = previousAlignment;
+        style.clipping = previousClipping;
+        style.wordWrap = previousWordWrap;
     }
 
     private static void DrawPanel(FireChampionHudRenderContext context, float x, float y, float w, float h, Color color)

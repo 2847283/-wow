@@ -25,13 +25,13 @@ public sealed class HitTimingFeedback
         LastHint = "尽量让球靠近拍心再按挥拍。";
     }
 
-    public void RecordHit(float distanceFromRacket, float hitRadius, ShotType shot, bool goodTiming)
+    public void RecordHit(float distanceFromRacket, float hitRadius, ShotType shot, bool goodTiming, float sweetSpotRadiusRatio)
     {
         Hits++;
         float normalized = hitRadius <= 0.01f ? 0.0f : Mathf.Clamp01(1.0f - distanceFromRacket / hitRadius);
         LastQualityPercent = Mathf.RoundToInt(normalized * 100.0f);
 
-        if (distanceFromRacket <= hitRadius * 0.28f)
+        if (distanceFromRacket <= hitRadius * Mathf.Clamp01(sweetSpotRadiusRatio))
         {
             SweetSpotHits++;
             CleanStreak++;
