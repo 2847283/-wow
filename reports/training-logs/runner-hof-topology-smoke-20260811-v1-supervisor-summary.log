@@ -1,0 +1,70 @@
+run_id=runner-hof-topology-smoke-20260811-v1
+seed=2026080254
+command=.\venv\Scripts\python.exe .\main.py --seed 2026080254 --fresh --run-id runner-hof-topology-smoke-20260811-v1 train-safe 3
+exit_code=0
+elapsed_seconds=754.6
+behavior_config_sha256=2ddcdffc0684c7ce6d705dc439c35154190ce5af5a5e65ff5cbd68034ad64a4b
+generation_0_chaser_fitness=1645.0
+generation_0_runner_fitness=1596.6
+generation_1_chaser_fitness=1623.5
+generation_1_runner_fitness=1679.8
+generation_2_chaser_fitness=1537.1
+generation_2_runner_fitness=1639.4
+timeouts=0
+retries=0
+native_exits=0
+fresh_final_generation=2
+fresh_next_generation=3
+
+no_op_command=.\venv\Scripts\python.exe .\main.py --run-id runner-hof-topology-smoke-20260811-v1 train-safe 3
+no_op_exit_code=0
+no_op_message=already complete: 3/3; no files changed
+no_op_files_before=41
+no_op_files_after=41
+no_op_aggregate_sha256_before=53b9c14fa3060ee72e45eec670f73baae822e57f201859dd50e0d6e84eb3f0af
+no_op_aggregate_sha256_after=53b9c14fa3060ee72e45eec670f73baae822e57f201859dd50e0d6e84eb3f0af
+
+native_failure_note=No worker timeout, retry, or native exit occurred during this three-generation run. Previously observed Windows access violations remain isolated, not root-caused or fixed.
+
+resume_command_1=.\venv\Scripts\python.exe .\main.py --run-id runner-hof-topology-smoke-20260811-v1 train-safe 10
+resume_command_1_result=outer shell timeout after 3600.6 seconds; supervisor terminated while gen9 was uncommitted
+resume_command_1_exit_code=124
+resume_command_1_last_committed_generation=8
+resume_command_1_next_generation=9
+generation_3_chaser_fitness=1588.3
+generation_3_runner_fitness=1786.7
+generation_4_chaser_fitness=1244.1
+generation_4_runner_fitness=1711.2
+generation_5_chaser_fitness=1501.6
+generation_5_runner_fitness=1622.8
+generation_6_chaser_fitness=1447.7
+generation_6_runner_fitness=1422.3
+generation_7_chaser_fitness=1578.3
+generation_7_runner_fitness=1609.5
+generation_8_chaser_fitness=1624.0
+generation_8_runner_fitness=1553.2
+resume_command_1_observed_300s_worker_replacements=gen3,gen6,gen7,gen9
+resume_command_1_native_exits=0
+resume_command_1_transaction_result=gen3-through-gen8 committed; gen9 remained uncommitted; no orphan generation directory
+
+resume_command_2=.\venv\Scripts\python.exe .\main.py --run-id runner-hof-topology-smoke-20260811-v1 train-safe 10
+resume_command_2_exit_code=0
+resume_command_2_elapsed_seconds=582.0
+resume_command_2_message=resume from gen9 using manifest seed 2026080254; gen9 worker exceeded 300s; retry 1/8; completed generations=10
+generation_9_chaser_fitness=1554.4
+generation_9_runner_fitness=1509.7
+resume_command_2_timeouts=1
+resume_command_2_retries=1
+resume_command_2_native_exits=0
+final_generation=9
+next_generation=10
+
+ten_generation_no_op_command=.\venv\Scripts\python.exe .\main.py --run-id runner-hof-topology-smoke-20260811-v1 train-safe 10
+ten_generation_no_op_exit_code=0
+ten_generation_no_op_message=already complete: 10/10; no files changed
+ten_generation_no_op_files_before=125
+ten_generation_no_op_files_after=125
+ten_generation_no_op_aggregate_sha256_before=594d2e7bd9c14866ebb510234b0ad246d34fe3f6b07a7e9eec3897b936e3446b
+ten_generation_no_op_aggregate_sha256_after=594d2e7bd9c14866ebb510234b0ad246d34fe3f6b07a7e9eec3897b936e3446b
+
+training_native_failure_note=No native worker exit was observed in training. Four first-command workers and one resumed gen9 worker reached the 300-second timeout; all committed generations remained transactional. The outer shell timeout was not a training worker failure. Previously observed Windows access violations remain isolated, not root-caused or fixed.

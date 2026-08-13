@@ -1,0 +1,71 @@
+{
+  "kind": "development-candidate-audit",
+  "run_id": "runner-self-specialist-smoke-20260811-v2",
+  "generation_range": [
+    0,
+    2
+  ],
+  "seed": 2026080241,
+  "maze_count": 24,
+  "candidate_protocol_version": 5,
+  "integrity": {
+    "source_sha256_all_match": true,
+    "maze_fingerprints_all_match_independent_suite": true,
+    "maze_fingerprints_all_match_baseline": true,
+    "metrics_complete": true
+  },
+  "workers": {
+    "canonical_results": 10,
+    "first_attempt_successes": 10,
+    "retries": 0,
+    "native_failures": 0
+  },
+  "self_runner_identity": {
+    "generation_0": {
+      "distinct": false,
+      "sha256": "01479d84ccab109dc164c23d91e3c0a6b345b3f2c9dd6cc888d18854d31270e3"
+    },
+    "generation_1": {
+      "distinct": true,
+      "champion_sha256": "c7a862e2dc3b98274cf331f8fdfcfef20ec8732e3df7bd60d82d4e32f8f8d12c",
+      "self_sha256": "ba5c1a8102b04504c6eabeb56891e4f5fe67f5de2b3a2161059123986dbe9f24"
+    },
+    "generation_2": {
+      "distinct": false,
+      "sha256": "22bbae3b24fae2f4add5eddf8f825dfef9c20f619f2bacd31ec78b67c1caede4"
+    }
+  },
+  "canonical_counts": {
+    "generation_0": 2,
+    "generation_1": 4,
+    "generation_2": 4
+  },
+  "passed_candidates": 0,
+  "navigation_clean_candidates": 8,
+  "best_candidate": {
+    "generation": 2,
+    "candidate_variant": "navigation-anchor-chaser-route-runner",
+    "self_play_runner_survival": 0.25,
+    "route_greedy_runner_survival": 0.25,
+    "chaser_vs_random_capture": 1.0,
+    "navigation_clean": true,
+    "failed_checks": [
+      "self_play_runner_survival"
+    ]
+  },
+  "distinct_self_runner_result": {
+    "generation": 1,
+    "self_play_runner_survival": 0.0,
+    "route_greedy_runner_survival": 0.0,
+    "chaser_vs_random_capture": 1.0,
+    "navigation_clean": true,
+    "failed_checks": [
+      "runner_vs_route_greedy_survival",
+      "self_play_runner_survival"
+    ],
+    "champion_pair_comparison": {
+      "self_play_runner_survival": 0.125,
+      "route_greedy_runner_survival": 0.16666666666666666
+    }
+  }
+}

@@ -88,3 +88,50 @@ def test_decide_keeps_legal_argmax_without_wall_attempt():
 
     assert decision.action == decision.requested_action == 2
     assert decision.attempted_wall is False
+
+
+def test_nonstationary_policy_ignores_stop_output_before_masking_walls():
+    controller = Controller(FakeNet([1.0, 0.9, 0.4, 0.2, 0.8]))
+    decision = controller.decide(
+        [0.0, 0.0, 0.0],
+        legal_actions={0, 2, 4},
+        allow_stationary=False,
+    )
+
+    assert decision.requested_action == 1
+    assert decision.action == 4
+    assert decision.attempted_wall is True
+
+    legal_direction = Controller(FakeNet([1.0, 0.1, 0.7, 0.2, 0.6])).decide(
+        [0.0, 0.0, 0.0],
+        legal_actions={0, 2, 4},
+        allow_stationary=False,
+    )
+    assert legal_direction.requested_action == legal_direction.action == 2
+    assert legal_direction.attempted_wall is False
+
+
+def test_old_observations_are_zero_padded_for_v16_network_inputs():
+    net = FakeNet([0.0, 0.1, 0.9, 0.2, 0.8])
+    net.input_nodes = tuple(range(19))
+    controller = Controller(net)
+    old_observation = [0.1] * 7
+
+    controller.decide(old_observation, legal_actions={0, 1, 2, 3, 4})
+
+    assert net.last_obs == old_observation + [0.0] * 12
+
+    v12_observation = [0.2] * 11
+    controller.decide(v12_observation, legal_actions={0, 1, 2, 3, 4})
+
+    assert net.last_obs == v12_observation + [0.0] * 8
+
+    v13_observation = [0.3] * 15
+    controller.decide(v13_observation, legal_actions={0, 1, 2, 3, 4})
+
+    assert net.last_obs == v13_observation + [0.0] * 4
+
+    v16_observation = [0.4] * 19
+    controller.decide(v16_observation, legal_actions={0, 1, 2, 3, 4})
+
+    assert net.last_obs == v16_observation

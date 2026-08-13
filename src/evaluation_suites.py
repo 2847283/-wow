@@ -15,8 +15,13 @@ from src.maze import (
 )
 
 
-SELECTION_SEED = 2026071602
-FINAL_TEST_SEED = 2026071603
+SUITE_VERSION = 30
+DEVELOPMENT_SEED = 2026080271
+SELECTION_SEED = 2026080272
+FINAL_TEST_SEED = 2026080273
+SELECTION_GATE_POLICY = "balanced-challenge-self-25-50-abab-10-v3"
+DEMO_SEED = 2026080201
+DEMO_MAZE_COUNT = 12
 MAZE_KINDS = ("corridor", "rooms", "sparse")
 
 
@@ -69,6 +74,19 @@ def make_selection_suite(
         seed: int = SELECTION_SEED,
         ) -> list[Maze]:
     return _variant_suite(count, seed)
+
+
+def make_development_suite(
+        count: int = 24,
+        *,
+        seed: int = DEVELOPMENT_SEED,
+        ) -> list[Maze]:
+    return _variant_suite(count, seed)
+
+
+def make_demo_suite() -> list[Maze]:
+    """Return the fixed 12-map human play/watch showcase."""
+    return _variant_suite(DEMO_MAZE_COUNT, DEMO_SEED)
 
 
 def make_final_suite(

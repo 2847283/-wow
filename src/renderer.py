@@ -98,6 +98,29 @@ class Renderer:
         lines.append((f"帧 {env.frame}", TEXT_COLOR))
         if info.get("caption"):
             lines.append((str(info["caption"]), TEXT_COLOR))
+        if info.get("navigation_debug"):
+            for role in ("chaser", "runner"):
+                snapshot = env.navigation_snapshot(role)
+                lines.append((
+                    (
+                        f"{role[0].upper()} raw={snapshot['raw_action']} "
+                        f"ctrl={snapshot['controller_action']} "
+                        f"final={snapshot['final_action']} "
+                        f"legal={snapshot['legal_actions']}"
+                    ),
+                    TEXT_COLOR,
+                ))
+                lines.append((
+                    (
+                        f"  streak I/B/P={snapshot['illegal_request_streak']}/"
+                        f"{snapshot['blocked_streak']}/"
+                        f"{snapshot['no_progress_frames']} "
+                        f"wp={snapshot['waypoint']} reason={snapshot['recovery_reason']} "
+                        f"active={snapshot['current_recovery_frames']} "
+                        f"cool={snapshot['cooldown_frames']}"
+                    ),
+                    TEXT_COLOR,
+                ))
 
         # HUD 左上角，加半透明底避免被墙盖住
         y = 4

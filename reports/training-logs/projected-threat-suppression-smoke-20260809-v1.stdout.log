@@ -1,0 +1,13 @@
+[Gen 3] chaser=1226.2 runner=1571.2
+[Gen 4] chaser=1323.6 runner=1777.6
+[Gen 5] chaser=1282.3 runner=1897.3
+[Gen 6] chaser=1407.8 runner=1853.9
+[Gen 7] chaser=1508.3 runner=1632.6
+[Gen 8] chaser=1320.5 runner=1821.8
+[Gen 9] chaser=0.0 runner=1554.5
+[main] command=train-safe  seed=random
+[train-safe] resume run=projected-threat-suppression-smoke-20260809-v1 from gen3 seed=2026080253
+[train-safe] gen7 worker exit 1; retry 1/8
+[train-safe] gen8 worker exceeded 300s; retry 1/8
+[train-safe] gen8 worker exit 1; retry 2/8
+[train-safe] completed run=projected-threat-suppression-smoke-20260809-v1 generations=10; final is gen9

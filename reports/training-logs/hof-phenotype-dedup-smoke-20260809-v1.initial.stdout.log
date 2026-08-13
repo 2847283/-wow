@@ -1,0 +1,8 @@
+[Gen 0] chaser=1645.0 runner=1596.6
+[Gen 1] chaser=1623.5 runner=1557.8
+[Gen 2] chaser=1545.7 runner=1684.7
+[main] command=train-safe  seed=2026080254
+[train-safe] initialized run=hof-phenotype-dedup-smoke-20260809-v1 seed=2026080254
+[train-safe] gen0 worker exit 3221225477; retry 1/8
+[train-safe] gen0 worker exit 3221225477; retry 2/8
+[train-safe] completed run=hof-phenotype-dedup-smoke-20260809-v1 generations=3; final is gen2

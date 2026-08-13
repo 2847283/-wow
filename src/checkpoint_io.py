@@ -23,6 +23,60 @@ from src.project_paths import LEGACY_CHECKPOINTS
 MANIFEST_VERSION = 1
 CKPT = LEGACY_CHECKPOINTS
 
+CHAMPION_PAIR_VARIANT = "champion-pair"
+NAVIGATION_ANCHOR_CHASER_VARIANT = "navigation-anchor-chaser"
+SELF_RUNNER_VARIANT = "self-runner"
+NAVIGATION_ANCHOR_CHASER_SELF_RUNNER_VARIANT = (
+    "navigation-anchor-chaser-self-runner"
+)
+ROUTE_RUNNER_VARIANT = "route-runner"
+NAVIGATION_ANCHOR_CHASER_ROUTE_RUNNER_VARIANT = (
+    "navigation-anchor-chaser-route-runner"
+)
+BALANCED_ROUTE_RUNNER_VARIANT = "balanced-route-runner"
+NAVIGATION_ANCHOR_CHASER_BALANCED_ROUTE_RUNNER_VARIANT = (
+    "navigation-anchor-chaser-balanced-route-runner"
+)
+SELECTION_CANDIDATE_PROTOCOL_VERSION = 5
+RUNNER_SELF_CHAMPION_POLICY = (
+    "clean-complete-adversarial-survival-hof-score-v1"
+)
+RUNNER_ROUTE_CHAMPION_POLICY = "clean-survival-normalized-score-v1"
+RUNNER_BALANCED_ROUTE_CHAMPION_POLICY = (
+    "clean-exact-one-of-three-fitness-score-v1"
+)
+SELECTION_PAIR_SOURCES = {
+    CHAMPION_PAIR_VARIANT: ("chaser_champion", "runner_champion"),
+    NAVIGATION_ANCHOR_CHASER_VARIANT: (
+        "chaser_navigation_anchor",
+        "runner_champion",
+    ),
+    SELF_RUNNER_VARIANT: (
+        "chaser_champion",
+        "runner_self_champion",
+    ),
+    NAVIGATION_ANCHOR_CHASER_SELF_RUNNER_VARIANT: (
+        "chaser_navigation_anchor",
+        "runner_self_champion",
+    ),
+    ROUTE_RUNNER_VARIANT: (
+        "chaser_champion",
+        "runner_route_champion",
+    ),
+    NAVIGATION_ANCHOR_CHASER_ROUTE_RUNNER_VARIANT: (
+        "chaser_navigation_anchor",
+        "runner_route_champion",
+    ),
+    BALANCED_ROUTE_RUNNER_VARIANT: (
+        "chaser_champion",
+        "runner_balanced_route_champion",
+    ),
+    NAVIGATION_ANCHOR_CHASER_BALANCED_ROUTE_RUNNER_VARIANT: (
+        "chaser_navigation_anchor",
+        "runner_balanced_route_champion",
+    ),
+}
+
 
 class CheckpointError(RuntimeError):
     """Base class for checkpoint failures with an actionable message."""
@@ -34,6 +88,51 @@ class CheckpointIntegrityError(CheckpointError):
 
 class CheckpointCompatibilityError(CheckpointError):
     """A valid checkpoint belongs to incompatible training semantics."""
+
+
+def available_selection_variants(
+        values: dict,
+        generation_manifest: dict,
+        ) -> tuple[str, ...]:
+    """Return the predeclared same-generation pairs with verified artifacts."""
+    files = generation_manifest.get("files", {})
+    return tuple(
+        variant
+        for variant, sources in SELECTION_PAIR_SOURCES.items()
+        if all(source in values and source in files for source in sources)
+    )
+
+
+def resolve_generation_pair(
+        values: dict,
+        generation_manifest: dict,
+        candidate_variant: str = CHAMPION_PAIR_VARIANT,
+        ) -> tuple[Any, Any, str, str, str, str]:
+    """Resolve one whitelisted pair and its source names/content hashes."""
+    try:
+        chaser_source, runner_source = SELECTION_PAIR_SOURCES[candidate_variant]
+        chaser = values[chaser_source]
+        runner = values[runner_source]
+        chaser_sha256 = generation_manifest["files"][chaser_source]["sha256"]
+        runner_sha256 = generation_manifest["files"][runner_source]["sha256"]
+    except (KeyError, TypeError) as error:
+        raise CheckpointIntegrityError(
+            f"generation does not contain selection variant "
+            f"{candidate_variant!r}"
+        ) from error
+    if not all(
+            isinstance(value, str) and value
+            for value in (chaser_sha256, runner_sha256)
+            ):
+        raise CheckpointIntegrityError("selection source checksum is invalid")
+    return (
+        chaser,
+        runner,
+        chaser_source,
+        runner_source,
+        chaser_sha256,
+        runner_sha256,
+    )
 
 
 def fsync_directory(path: str | Path) -> None:
@@ -143,14 +242,16 @@ def _verified_pickle(run_root: Path, entry: dict) -> Any:
 
 
 def _required_metadata(metadata: dict) -> dict:
-    names = (
+    names = [
         "state_version",
         "run_id",
         "seed",
         "neat_version",
         "config_sha256",
         "sensor_version",
-    )
+    ]
+    if int(metadata.get("state_version", -1)) >= 9:
+        names.extend(("maze_version", "behavior_config_sha256"))
     missing = [name for name in names if name not in metadata]
     if missing:
         raise ValueError(f"missing checkpoint metadata: {', '.join(missing)}")
@@ -168,6 +269,9 @@ def commit_snapshot(
         mazes: Any,
         chaser: Any | None = None,
         runner: Any | None = None,
+        runner_self_champion: Any | None = None,
+        runner_route_champion: Any | None = None,
+        runner_balanced_route_champion: Any | None = None,
         ) -> dict:
     """Atomically commit an initial or completed-generation snapshot.
 
@@ -224,6 +328,37 @@ def commit_snapshot(
                 "chaser_final": ("chaser_final.pkl", chaser),
                 "runner_final": ("runner_final.pkl", runner),
             })
+            if runner_self_champion is not None:
+                values["runner_self_champion"] = (
+                    f"runner_self_gen{generation}.pkl",
+                    runner_self_champion,
+                )
+            if runner_route_champion is not None:
+                values["runner_route_champion"] = (
+                    f"runner_route_gen{generation}.pkl",
+                    runner_route_champion,
+                )
+            if runner_balanced_route_champion is not None:
+                values["runner_balanced_route_champion"] = (
+                    f"runner_balanced_route_gen{generation}.pkl",
+                    runner_balanced_route_champion,
+                )
+            anchors = (
+                state.get("navigation_anchors")
+                if isinstance(state, dict)
+                else None
+            )
+            if isinstance(anchors, dict):
+                if "chaser" in anchors:
+                    values["chaser_navigation_anchor"] = (
+                        "chaser_navigation_anchor.pkl",
+                        anchors["chaser"],
+                    )
+                if "runner" in anchors:
+                    values["runner_navigation_anchor"] = (
+                        "runner_navigation_anchor.pkl",
+                        anchors["runner"],
+                    )
         for filename, value in values.values():
             atomic_pickle_dump(value, staging / filename)
 
@@ -274,8 +409,12 @@ def commit_snapshot(
         "generations": generations,
     }
 
-    # Mirror first, commit point last.
-    atomic_pickle_dump(state, mirror)
+    # Mirror the exact immutable state bytes.  Some third-party objects mutate
+    # their internal indexers from ``__getstate__``; serializing the same state
+    # object twice would therefore make the convenience mirror diverge from
+    # the manifest-verified recovery state.
+    committed_state_path = committed_dir / final_files["state"]["path"]
+    atomic_write_bytes(committed_state_path.read_bytes(), mirror)
     atomic_json_dump(root_manifest, manifest_path)
     return root_manifest
 
@@ -289,6 +428,8 @@ def load_run_manifest(
         expected_neat_version: str | None = None,
         expected_config_sha256: str | None = None,
         expected_sensor_version: str | None = None,
+        expected_maze_version: str | None = None,
+        expected_behavior_config_sha256: str | None = None,
         ) -> dict:
     root = Path(run_root).resolve()
     manifest = _read_json(root / "manifest.json")
@@ -303,6 +444,8 @@ def load_run_manifest(
         "neat_version": expected_neat_version,
         "config_sha256": expected_config_sha256,
         "sensor_version": expected_sensor_version,
+        "maze_version": expected_maze_version,
+        "behavior_config_sha256": expected_behavior_config_sha256,
     }
     for name, expected in expectations.items():
         if expected is not None and manifest.get(name) != expected:
@@ -322,6 +465,15 @@ def load_run_manifest(
         raise CheckpointIntegrityError("manifest is missing current files") from error
     if generation_manifest.get("generation") != manifest.get("generation"):
         raise CheckpointIntegrityError("root and generation manifests disagree")
+    try:
+        if _required_metadata(generation_manifest) != _required_metadata(manifest):
+            raise CheckpointIntegrityError(
+                "root and generation manifest metadata disagree"
+            )
+    except ValueError as error:
+        raise CheckpointIntegrityError(
+            "root or generation manifest metadata is incomplete"
+        ) from error
     if generation_manifest.get("files") != {
             logical: {
                 "path": Path(entry["path"]).name,
@@ -448,23 +600,46 @@ def load_run_checkpoints(
         raise FileNotFoundError("the run has no evaluated champion yet")
     values, generation_manifest = load_generation(root, generation)
     if selection is not None:
+        candidate_variant = selection.get(
+            "candidate_variant", CHAMPION_PAIR_VARIANT,
+        )
+        (
+            chaser,
+            runner,
+            chaser_source,
+            runner_source,
+            chaser_sha256,
+            runner_sha256,
+        ) = resolve_generation_pair(
+            values,
+            generation_manifest,
+            candidate_variant,
+        )
+        declared_sources = (
+            selection.get("chaser_source", chaser_source),
+            selection.get("runner_source", runner_source),
+        )
+        if declared_sources != (chaser_source, runner_source):
+            raise CheckpointIntegrityError(
+                "selection sources do not match its declared candidate variant"
+            )
         expected = (
             selection.get("chaser_sha256"),
             selection.get("runner_sha256"),
         )
-        actual = (
-            generation_manifest["files"]["chaser_champion"]["sha256"],
-            generation_manifest["files"]["runner_champion"]["sha256"],
-        )
+        actual = (chaser_sha256, runner_sha256)
         if expected != actual:
             raise CheckpointIntegrityError(
-                "selection checksums do not match committed champions"
+                "selection checksums do not match committed sources"
             )
+    else:
+        chaser = values["chaser_champion"]
+        runner = values["runner_champion"]
     maze_value = values["mazes"]
     mazes = maze_value["mazes"] if isinstance(maze_value, dict) else maze_value
     return (
         mazes,
-        values["chaser_champion"],
-        values["runner_champion"],
+        chaser,
+        runner,
         generation_manifest,
     )

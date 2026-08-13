@@ -68,12 +68,12 @@ def test_play_raises_when_checkpoint_missing(tmp_path, monkeypatch):
     for name, value in values.items():
         with open(tmp_path / name, "wb") as handle:
             pickle.dump(value, handle)
-    assert pl._load_checkpoints() == (
-        "maze", "chaser-final", "runner-final",
-    )
-    assert pl._load_checkpoints(use_best=True) == (
-        "maze", "chaser-best", "runner-best",
-    )
+    maze, chaser, runner = pl._load_checkpoints()
+    assert (maze.kind, maze.variant) == ("corridor", "base")
+    assert (chaser, runner) == ("chaser-final", "runner-final")
+    maze, chaser, runner = pl._load_checkpoints(use_best=True)
+    assert (maze.kind, maze.variant) == ("corridor", "base")
+    assert (chaser, runner) == ("chaser-best", "runner-best")
 
 
 def test_play_rejects_invalid_role():
@@ -108,3 +108,101 @@ def test_renderer_draw_is_idempotent_headless():
         assert r.pump_events() == []
     finally:
         pygame.quit()
+
+
+def test_run_runtime_loader_preserves_manifest_sensor_version(monkeypatch):
+    import src.play_loop as play_loop
+    from src.sensors import PREVIOUS_SENSOR_VERSION
+
+    monkeypatch.setattr(
+        play_loop,
+        "load_run_checkpoints",
+        lambda _root, use_selected: (
+            ["maze"],
+            "chaser",
+            "runner",
+            {"sensor_version": PREVIOUS_SENSOR_VERSION},
+        ),
+    )
+
+    maze, chaser, runner, sensor_version = play_loop._load_runtime_checkpoints(
+        use_best=True,
+        run_root="old-run",
+    )
+    assert (maze.kind, maze.variant) == ("corridor", "base")
+    assert (chaser, runner, sensor_version) == (
+        "chaser", "runner", PREVIOUS_SENSOR_VERSION,
+    )
+
+
+def test_run_runtime_loader_selects_requested_one_based_demo_index(monkeypatch):
+    import src.play_loop as play_loop
+
+    monkeypatch.setattr(
+        play_loop,
+        "load_run_checkpoints",
+        lambda _root, use_selected: (
+            ["training-maze"],
+            "chaser",
+            "runner",
+            {"sensor_version": "sensor"},
+        ),
+    )
+
+    maze, _chaser, _runner, _sensor = play_loop._load_runtime_checkpoints(
+        use_best=True,
+        run_root="selected-run",
+        demo_index=5,
+    )
+
+    assert (maze.kind, maze.variant) == ("rooms", "base")
+
+
+def test_watch_uses_the_twelve_map_demo_suite_instead_of_training_snapshots():
+    import src.watch_loop as watch_loop
+
+    mazes = watch_loop._load_mazes(run_root="selected-run")
+
+    assert len(mazes) == 12
+    assert {maze.kind for maze in mazes} == {"corridor", "rooms", "sparse"}
+    assert {maze.variant for maze in mazes} == {
+        "base", "mirror", "swapped", "mirror-swapped",
+    }
+
+
+def test_play_result_line_is_machine_readable_for_manual_acceptance():
+    from types import SimpleNamespace
+
+    from src.play_loop import format_play_result
+
+    result = SimpleNamespace(winner="chaser", frame=321)
+
+    assert format_play_result("chaser", result) == (
+        "[play-result] human_role=chaser winner=chaser "
+        "human_won=1 frame=321"
+    )
+
+
+def test_play_cli_routes_one_based_demo_index(monkeypatch):
+    import main
+    import src.play_loop as play_loop
+
+    captured = {}
+    monkeypatch.setattr(
+        play_loop,
+        "play",
+        lambda **kwargs: captured.update(kwargs),
+    )
+    monkeypatch.setattr(main, "_run_root", lambda _args, required: None)
+    monkeypatch.setattr(
+        "sys.argv",
+        ["main.py", "--demo-index", "9", "play", "chaser"],
+    )
+
+    main.main()
+
+    assert captured == {
+        "human_role": "chaser",
+        "run_root": None,
+        "demo_index": 9,
+    }

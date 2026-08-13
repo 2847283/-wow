@@ -6,8 +6,8 @@ reset_on_extinction   = False
 no_fitness_termination = True
 
 [DefaultGenome]
-# Network: 3 inputs (route waypoint dx/dy/distance), 5 actions.
-num_inputs              = 7
+# Network: route waypoint/distance, U/D/L/R legality and role gains, 5 actions.
+num_inputs              = 20
 num_hidden              = 0
 num_outputs             = 5
 initial_connection      = full

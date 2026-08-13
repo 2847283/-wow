@@ -1,0 +1,74 @@
+Traceback (most recent call last):
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 373, in play
+    outcome = self._run_actors(
+              ^^^^^^^^^^^^^^^^^
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 244, in _run_actors
+    runner_value = runner_actor(env, "runner")
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 129, in actor
+    env.sense(role),
+    ^^^^^^^^^^^^^^^
+  File "F:\东西\智能体\项目\ai小玩意2\src\game_env.py", line 574, in sense
+    projected_threat = self._projected_runner_threat_gains(
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\东西\智能体\项目\ai小玩意2\src\game_env.py", line 273, in _projected_runner_threat_gains
+    euclidean = math.hypot(
+                ^^^^
+TypeError: cannot unpack non-iterable module object
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "F:\东西\智能体\项目\ai小玩意2\src\resilient_training.py", line 622, in <module>
+    run_one_generation(sys.argv[2])
+  File "F:\东西\智能体\项目\ai小玩意2\src\resilient_training.py", line 401, in run_one_generation
+    evaluator.evaluate_generation(chasers, runners)
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 442, in evaluate_generation
+    play(
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 404, in play
+    self._evaluation_error(
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 113, in _evaluation_error
+    raise RuntimeError(message) from error
+RuntimeError: hall_of_fame pair evaluation failed
+Traceback (most recent call last):
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 373, in play
+    outcome = self._run_actors(
+              ^^^^^^^^^^^^^^^^^
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 249, in _run_actors
+    result = env.step(
+             ^^^^^^^^^
+  File "F:\东西\智能体\项目\ai小玩意2\src\game_env.py", line 1270, in step
+    runner_action = self.navigation_guards["runner"].resolve(
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\东西\智能体\项目\ai小玩意2\src\navigation_guard.py", line 103, in resolve
+    waypoint = env.sense(self.role)[:2]
+               ^^^^^^^^^^^^^^^^^^^^
+  File "F:\东西\智能体\项目\ai小玩意2\src\game_env.py", line 388, in sense
+    legal = self.legal_actions(role, sensor_version=sensor_version)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\东西\智能体\项目\ai小玩意2\src\game_env.py", line 1016, in legal_actions
+    dx, dy = self._movement_delta(role, action)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\东西\智能体\项目\ai小玩意2\src\game_env.py", line 942, in _movement_delta
+    cell[0] + int(unit_x),
+    ~~~~^^^
+KeyError: 0
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "F:\东西\智能体\项目\ai小玩意2\src\resilient_training.py", line 622, in <module>
+    run_one_generation(sys.argv[2])
+  File "F:\东西\智能体\项目\ai小玩意2\src\resilient_training.py", line 401, in run_one_generation
+    evaluator.evaluate_generation(chasers, runners)
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 432, in evaluate_generation
+    play(
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 404, in play
+    self._evaluation_error(
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 113, in _evaluation_error
+    raise RuntimeError(message) from error
+RuntimeError: hall_of_fame pair evaluation failed

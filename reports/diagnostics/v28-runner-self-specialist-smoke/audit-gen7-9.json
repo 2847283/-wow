@@ -1,0 +1,919 @@
+{
+  "baseline_random_capture": 0.4583333333333333,
+  "candidate_protocol_version": 5,
+  "candidates": [
+    {
+      "candidate_variant": "champion-pair",
+      "chaser_vs_random_capture": 0.7916666666666666,
+      "equivalent_variants": [
+        "champion-pair",
+        "route-runner"
+      ],
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival",
+        "wall_events",
+        "recovery_dependency"
+      ],
+      "generation": 7,
+      "is_distinct_self_runner": false,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": false,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.0,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 5.0,
+        "chaser_recovery_dependency_rate": 0.25,
+        "chaser_wall_event_rate": 0.16666666666666666,
+        "runner_abab_event_rate": 0.041666666666666664,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 3.0,
+        "runner_recovery_dependency_rate": 0.041666666666666664,
+        "runner_wall_event_rate": 0.0
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.5416666666666666,
+      "runner_sha256": "5549dabbf50261dd1f0c72986e36906fd2de90e86a90bbc7dce43ed7e844e963",
+      "runner_source": "runner_champion",
+      "self_play_runner_survival": 0.20833333333333334,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "navigation-anchor-chaser",
+      "chaser_vs_random_capture": 1.0,
+      "equivalent_variants": [
+        "navigation-anchor-chaser",
+        "navigation-anchor-chaser-route-runner"
+      ],
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival"
+      ],
+      "generation": 7,
+      "is_distinct_self_runner": false,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": true,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.041666666666666664,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 2.0,
+        "chaser_recovery_dependency_rate": 0.041666666666666664,
+        "chaser_wall_event_rate": 0.0,
+        "runner_abab_event_rate": 0.041666666666666664,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 3.0,
+        "runner_recovery_dependency_rate": 0.041666666666666664,
+        "runner_wall_event_rate": 0.0
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.5416666666666666,
+      "runner_sha256": "5549dabbf50261dd1f0c72986e36906fd2de90e86a90bbc7dce43ed7e844e963",
+      "runner_source": "runner_champion",
+      "self_play_runner_survival": 0.20833333333333334,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "self-runner",
+      "chaser_vs_random_capture": 0.7916666666666666,
+      "equivalent_variants": [
+        "self-runner"
+      ],
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival",
+        "wall_events",
+        "recovery_dependency"
+      ],
+      "generation": 7,
+      "is_distinct_self_runner": true,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": false,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.041666666666666664,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 5.0,
+        "chaser_recovery_dependency_rate": 0.25,
+        "chaser_wall_event_rate": 0.16666666666666666,
+        "runner_abab_event_rate": 0.041666666666666664,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 3.0,
+        "runner_recovery_dependency_rate": 0.041666666666666664,
+        "runner_wall_event_rate": 0.0
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.5416666666666666,
+      "runner_sha256": "fbdc4627a3245c879167b0106402c30c244a24ac0f866a3df0b83baaf8a98725",
+      "runner_source": "runner_self_champion",
+      "self_play_runner_survival": 0.16666666666666666,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "navigation-anchor-chaser-self-runner",
+      "chaser_vs_random_capture": 1.0,
+      "equivalent_variants": [
+        "navigation-anchor-chaser-self-runner"
+      ],
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival"
+      ],
+      "generation": 7,
+      "is_distinct_self_runner": true,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": true,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.041666666666666664,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 2.0,
+        "chaser_recovery_dependency_rate": 0.041666666666666664,
+        "chaser_wall_event_rate": 0.0,
+        "runner_abab_event_rate": 0.0,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 0.0,
+        "runner_recovery_dependency_rate": 0.0,
+        "runner_wall_event_rate": 0.0
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.5416666666666666,
+      "runner_sha256": "fbdc4627a3245c879167b0106402c30c244a24ac0f866a3df0b83baaf8a98725",
+      "runner_source": "runner_self_champion",
+      "self_play_runner_survival": 0.20833333333333334,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "balanced-route-runner",
+      "chaser_vs_random_capture": 0.7916666666666666,
+      "equivalent_variants": [
+        "balanced-route-runner"
+      ],
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival",
+        "wall_events",
+        "recovery_dependency"
+      ],
+      "generation": 7,
+      "is_distinct_self_runner": false,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": false,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.041666666666666664,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 5.0,
+        "chaser_recovery_dependency_rate": 0.25,
+        "chaser_wall_event_rate": 0.16666666666666666,
+        "runner_abab_event_rate": 0.0,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 0.0,
+        "runner_recovery_dependency_rate": 0.0,
+        "runner_wall_event_rate": 0.0
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.125,
+      "runner_sha256": "2d56f481aba9889f5e671b26ec645addb96a990ffeff0eb4e62e2e89b63c0cd9",
+      "runner_source": "runner_balanced_route_champion",
+      "self_play_runner_survival": 0.2916666666666667,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "navigation-anchor-chaser-balanced-route-runner",
+      "chaser_vs_random_capture": 1.0,
+      "equivalent_variants": [
+        "navigation-anchor-chaser-balanced-route-runner"
+      ],
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival"
+      ],
+      "generation": 7,
+      "is_distinct_self_runner": false,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": true,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.041666666666666664,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 2.0,
+        "chaser_recovery_dependency_rate": 0.041666666666666664,
+        "chaser_wall_event_rate": 0.0,
+        "runner_abab_event_rate": 0.0,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 0.0,
+        "runner_recovery_dependency_rate": 0.0,
+        "runner_wall_event_rate": 0.0
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.125,
+      "runner_sha256": "2d56f481aba9889f5e671b26ec645addb96a990ffeff0eb4e62e2e89b63c0cd9",
+      "runner_source": "runner_balanced_route_champion",
+      "self_play_runner_survival": 0.125,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "champion-pair",
+      "chaser_vs_random_capture": 0.7916666666666666,
+      "equivalent_variants": [
+        "champion-pair",
+        "route-runner"
+      ],
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival",
+        "wall_events",
+        "recovery_dependency"
+      ],
+      "generation": 8,
+      "is_distinct_self_runner": false,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": false,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.041666666666666664,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 5.0,
+        "chaser_recovery_dependency_rate": 0.25,
+        "chaser_wall_event_rate": 0.16666666666666666,
+        "runner_abab_event_rate": 0.041666666666666664,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 3.0,
+        "runner_recovery_dependency_rate": 0.041666666666666664,
+        "runner_wall_event_rate": 0.0
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.20833333333333334,
+      "runner_sha256": "5e8a15cbaa7131b75a3110f8d0b2d8df9f738d20e6bcee343be8fa8b0d909075",
+      "runner_source": "runner_champion",
+      "self_play_runner_survival": 0.25,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "navigation-anchor-chaser",
+      "chaser_vs_random_capture": 1.0,
+      "equivalent_variants": [
+        "navigation-anchor-chaser",
+        "navigation-anchor-chaser-route-runner"
+      ],
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival"
+      ],
+      "generation": 8,
+      "is_distinct_self_runner": false,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": true,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.041666666666666664,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 2.0,
+        "chaser_recovery_dependency_rate": 0.041666666666666664,
+        "chaser_wall_event_rate": 0.0,
+        "runner_abab_event_rate": 0.0,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 0.0,
+        "runner_recovery_dependency_rate": 0.0,
+        "runner_wall_event_rate": 0.0
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.20833333333333334,
+      "runner_sha256": "5e8a15cbaa7131b75a3110f8d0b2d8df9f738d20e6bcee343be8fa8b0d909075",
+      "runner_source": "runner_champion",
+      "self_play_runner_survival": 0.08333333333333333,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "self-runner",
+      "chaser_vs_random_capture": 0.7916666666666666,
+      "equivalent_variants": [
+        "self-runner"
+      ],
+      "failed_checks": [
+        "self_play_runner_survival",
+        "wall_events",
+        "abab_events",
+        "recovery_dependency"
+      ],
+      "generation": 8,
+      "is_distinct_self_runner": true,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": false,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.041666666666666664,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 4.0,
+        "chaser_recovery_dependency_rate": 0.25,
+        "chaser_wall_event_rate": 0.16666666666666666,
+        "runner_abab_event_rate": 0.08333333333333333,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 3.0,
+        "runner_recovery_dependency_rate": 0.08333333333333333,
+        "runner_wall_event_rate": 0.0
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.4583333333333333,
+      "runner_sha256": "7f4b884e9375bc314d7308963232207250c6cf10a8e8461062a2e9eadb1e9692",
+      "runner_source": "runner_self_champion",
+      "self_play_runner_survival": 0.16666666666666666,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "navigation-anchor-chaser-self-runner",
+      "chaser_vs_random_capture": 1.0,
+      "equivalent_variants": [
+        "navigation-anchor-chaser-self-runner"
+      ],
+      "failed_checks": [
+        "self_play_runner_survival"
+      ],
+      "generation": 8,
+      "is_distinct_self_runner": true,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": true,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.041666666666666664,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 2.0,
+        "chaser_recovery_dependency_rate": 0.041666666666666664,
+        "chaser_wall_event_rate": 0.0,
+        "runner_abab_event_rate": 0.041666666666666664,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 3.0,
+        "runner_recovery_dependency_rate": 0.041666666666666664,
+        "runner_wall_event_rate": 0.0
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.4583333333333333,
+      "runner_sha256": "7f4b884e9375bc314d7308963232207250c6cf10a8e8461062a2e9eadb1e9692",
+      "runner_source": "runner_self_champion",
+      "self_play_runner_survival": 0.4166666666666667,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "balanced-route-runner",
+      "chaser_vs_random_capture": 0.7916666666666666,
+      "equivalent_variants": [
+        "balanced-route-runner"
+      ],
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival",
+        "wall_events",
+        "recovery_dependency"
+      ],
+      "generation": 8,
+      "is_distinct_self_runner": false,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": false,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.0,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 5.0,
+        "chaser_recovery_dependency_rate": 0.25,
+        "chaser_wall_event_rate": 0.16666666666666666,
+        "runner_abab_event_rate": 0.0,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 3.0,
+        "runner_recovery_dependency_rate": 0.20833333333333334,
+        "runner_wall_event_rate": 0.20833333333333334
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.16666666666666666,
+      "runner_sha256": "6f68faebc87b8ac40acddf67ccee3f5833d0e41765cf02d453a817a93ddd65ab",
+      "runner_source": "runner_balanced_route_champion",
+      "self_play_runner_survival": 0.20833333333333334,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "navigation-anchor-chaser-balanced-route-runner",
+      "chaser_vs_random_capture": 1.0,
+      "equivalent_variants": [
+        "navigation-anchor-chaser-balanced-route-runner"
+      ],
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival",
+        "wall_events",
+        "recovery_dependency"
+      ],
+      "generation": 8,
+      "is_distinct_self_runner": false,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": false,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.041666666666666664,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 2.0,
+        "chaser_recovery_dependency_rate": 0.041666666666666664,
+        "chaser_wall_event_rate": 0.0,
+        "runner_abab_event_rate": 0.0,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 3.0,
+        "runner_recovery_dependency_rate": 0.20833333333333334,
+        "runner_wall_event_rate": 0.20833333333333334
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.16666666666666666,
+      "runner_sha256": "6f68faebc87b8ac40acddf67ccee3f5833d0e41765cf02d453a817a93ddd65ab",
+      "runner_source": "runner_balanced_route_champion",
+      "self_play_runner_survival": 0.08333333333333333,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "champion-pair",
+      "chaser_vs_random_capture": 1.0,
+      "equivalent_variants": [
+        "champion-pair",
+        "self-runner",
+        "balanced-route-runner"
+      ],
+      "failed_checks": [
+        "self_play_runner_survival",
+        "wall_events",
+        "abab_events",
+        "recovery_dependency"
+      ],
+      "generation": 9,
+      "is_distinct_self_runner": false,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": false,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.041666666666666664,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 2.0,
+        "chaser_recovery_dependency_rate": 0.041666666666666664,
+        "chaser_wall_event_rate": 0.0,
+        "runner_abab_event_rate": 0.08333333333333333,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 5.0,
+        "runner_recovery_dependency_rate": 0.4166666666666667,
+        "runner_wall_event_rate": 0.375
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.3333333333333333,
+      "runner_sha256": "3badaeaf29394556e83c5199659d34a23eee1e1c9fabea7a393631cba5effb2d",
+      "runner_source": "runner_champion",
+      "self_play_runner_survival": 0.125,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "navigation-anchor-chaser",
+      "chaser_vs_random_capture": 1.0,
+      "equivalent_variants": [
+        "navigation-anchor-chaser",
+        "navigation-anchor-chaser-self-runner",
+        "navigation-anchor-chaser-balanced-route-runner"
+      ],
+      "failed_checks": [
+        "self_play_runner_survival",
+        "wall_events",
+        "abab_events",
+        "recovery_dependency"
+      ],
+      "generation": 9,
+      "is_distinct_self_runner": false,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": false,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.041666666666666664,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 2.0,
+        "chaser_recovery_dependency_rate": 0.041666666666666664,
+        "chaser_wall_event_rate": 0.0,
+        "runner_abab_event_rate": 0.08333333333333333,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 5.0,
+        "runner_recovery_dependency_rate": 0.4166666666666667,
+        "runner_wall_event_rate": 0.375
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.3333333333333333,
+      "runner_sha256": "3badaeaf29394556e83c5199659d34a23eee1e1c9fabea7a393631cba5effb2d",
+      "runner_source": "runner_champion",
+      "self_play_runner_survival": 0.125,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "route-runner",
+      "chaser_vs_random_capture": 1.0,
+      "equivalent_variants": [
+        "route-runner"
+      ],
+      "failed_checks": [
+        "self_play_runner_survival"
+      ],
+      "generation": 9,
+      "is_distinct_self_runner": false,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": true,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.041666666666666664,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 2.0,
+        "chaser_recovery_dependency_rate": 0.041666666666666664,
+        "chaser_wall_event_rate": 0.0,
+        "runner_abab_event_rate": 0.0,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 0.0,
+        "runner_recovery_dependency_rate": 0.0,
+        "runner_wall_event_rate": 0.0
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.375,
+      "runner_sha256": "f5355d2d8eaa944b589d429538b6a9e4a225cc017707f221c1ff3e3a691d716b",
+      "runner_source": "runner_route_champion",
+      "self_play_runner_survival": 0.125,
+      "source_sha256_match": true
+    },
+    {
+      "candidate_variant": "navigation-anchor-chaser-route-runner",
+      "chaser_vs_random_capture": 1.0,
+      "equivalent_variants": [
+        "navigation-anchor-chaser-route-runner"
+      ],
+      "failed_checks": [
+        "self_play_runner_survival"
+      ],
+      "generation": 9,
+      "is_distinct_self_runner": false,
+      "maze_fingerprints_match": true,
+      "metrics_complete": true,
+      "navigation_clean": true,
+      "navigation_observed": {
+        "chaser_abab_event_rate": 0.041666666666666664,
+        "chaser_blocked_30_rate": 0.0,
+        "chaser_max_recovery_frames": 2.0,
+        "chaser_recovery_dependency_rate": 0.041666666666666664,
+        "chaser_wall_event_rate": 0.0,
+        "runner_abab_event_rate": 0.0,
+        "runner_blocked_30_rate": 0.0,
+        "runner_max_recovery_frames": 0.0,
+        "runner_recovery_dependency_rate": 0.0,
+        "runner_wall_event_rate": 0.0
+      },
+      "passed": false,
+      "route_greedy_runner_survival": 0.375,
+      "runner_sha256": "f5355d2d8eaa944b589d429538b6a9e4a225cc017707f221c1ff3e3a691d716b",
+      "runner_source": "runner_route_champion",
+      "self_play_runner_survival": 0.125,
+      "source_sha256_match": true
+    }
+  ],
+  "canonical_counts": {
+    "7": 6,
+    "8": 6,
+    "9": 4
+  },
+  "canonicalization": {
+    "7": {
+      "balanced-route-runner": [
+        "balanced-route-runner"
+      ],
+      "champion-pair": [
+        "champion-pair",
+        "route-runner"
+      ],
+      "navigation-anchor-chaser": [
+        "navigation-anchor-chaser",
+        "navigation-anchor-chaser-route-runner"
+      ],
+      "navigation-anchor-chaser-balanced-route-runner": [
+        "navigation-anchor-chaser-balanced-route-runner"
+      ],
+      "navigation-anchor-chaser-self-runner": [
+        "navigation-anchor-chaser-self-runner"
+      ],
+      "self-runner": [
+        "self-runner"
+      ],
+      "unavailable": []
+    },
+    "8": {
+      "balanced-route-runner": [
+        "balanced-route-runner"
+      ],
+      "champion-pair": [
+        "champion-pair",
+        "route-runner"
+      ],
+      "navigation-anchor-chaser": [
+        "navigation-anchor-chaser",
+        "navigation-anchor-chaser-route-runner"
+      ],
+      "navigation-anchor-chaser-balanced-route-runner": [
+        "navigation-anchor-chaser-balanced-route-runner"
+      ],
+      "navigation-anchor-chaser-self-runner": [
+        "navigation-anchor-chaser-self-runner"
+      ],
+      "self-runner": [
+        "self-runner"
+      ],
+      "unavailable": []
+    },
+    "9": {
+      "champion-pair": [
+        "champion-pair",
+        "self-runner",
+        "balanced-route-runner"
+      ],
+      "navigation-anchor-chaser": [
+        "navigation-anchor-chaser",
+        "navigation-anchor-chaser-self-runner",
+        "navigation-anchor-chaser-balanced-route-runner"
+      ],
+      "navigation-anchor-chaser-route-runner": [
+        "navigation-anchor-chaser-route-runner"
+      ],
+      "route-runner": [
+        "route-runner"
+      ],
+      "unavailable": []
+    }
+  },
+  "distinct_self_candidates": [
+    {
+      "candidate_variant": "self-runner",
+      "chaser_vs_random_capture": 0.7916666666666666,
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival",
+        "wall_events",
+        "recovery_dependency"
+      ],
+      "generation": 7,
+      "navigation_clean": false,
+      "passed": false,
+      "route_greedy_runner_survival": 0.5416666666666666,
+      "self_play_runner_survival": 0.16666666666666666
+    },
+    {
+      "candidate_variant": "navigation-anchor-chaser-self-runner",
+      "chaser_vs_random_capture": 1.0,
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival"
+      ],
+      "generation": 7,
+      "navigation_clean": true,
+      "passed": false,
+      "route_greedy_runner_survival": 0.5416666666666666,
+      "self_play_runner_survival": 0.20833333333333334
+    },
+    {
+      "candidate_variant": "self-runner",
+      "chaser_vs_random_capture": 0.7916666666666666,
+      "failed_checks": [
+        "self_play_runner_survival",
+        "wall_events",
+        "abab_events",
+        "recovery_dependency"
+      ],
+      "generation": 8,
+      "navigation_clean": false,
+      "passed": false,
+      "route_greedy_runner_survival": 0.4583333333333333,
+      "self_play_runner_survival": 0.16666666666666666
+    },
+    {
+      "candidate_variant": "navigation-anchor-chaser-self-runner",
+      "chaser_vs_random_capture": 1.0,
+      "failed_checks": [
+        "self_play_runner_survival"
+      ],
+      "generation": 8,
+      "navigation_clean": true,
+      "passed": false,
+      "route_greedy_runner_survival": 0.4583333333333333,
+      "self_play_runner_survival": 0.4166666666666667
+    }
+  ],
+  "integrity": {
+    "maze_fingerprints_all_match_baseline": true,
+    "maze_fingerprints_all_match_independent_suite": true,
+    "metrics_complete": true,
+    "run_artifact_aggregate_sha256_after": "09162c0eb312a6a29240a153ab3119d1d030d48ac1ca01a2324a1ec782045f05",
+    "run_artifact_aggregate_sha256_before": "09162c0eb312a6a29240a153ab3119d1d030d48ac1ca01a2324a1ec782045f05",
+    "run_artifact_file_count": 125,
+    "run_artifacts_unchanged": true,
+    "source_sha256_all_match": true
+  },
+  "kind": "development-candidate-audit",
+  "maze_count": 24,
+  "passing_candidates": 0,
+  "run_id": "runner-self-specialist-smoke-20260811-v2",
+  "scope": "generations-7-through-9",
+  "seed": 2026080241,
+  "self_runner_identity": {
+    "7": {
+      "champion_sha256": "5549dabbf50261dd1f0c72986e36906fd2de90e86a90bbc7dce43ed7e844e963",
+      "distinct": true,
+      "self_sha256": "fbdc4627a3245c879167b0106402c30c244a24ac0f866a3df0b83baaf8a98725"
+    },
+    "8": {
+      "champion_sha256": "5e8a15cbaa7131b75a3110f8d0b2d8df9f738d20e6bcee343be8fa8b0d909075",
+      "distinct": true,
+      "self_sha256": "7f4b884e9375bc314d7308963232207250c6cf10a8e8461062a2e9eadb1e9692"
+    },
+    "9": {
+      "champion_sha256": "3badaeaf29394556e83c5199659d34a23eee1e1c9fabea7a393631cba5effb2d",
+      "distinct": false,
+      "self_sha256": "3badaeaf29394556e83c5199659d34a23eee1e1c9fabea7a393631cba5effb2d"
+    }
+  },
+  "workers": {
+    "canonical_results": 16,
+    "executions": [
+      {
+        "attempts": 1,
+        "candidate_variant": "champion-pair",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 7,
+        "result": "gen7-champion-pair.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "navigation-anchor-chaser",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 7,
+        "result": "gen7-navigation-anchor-chaser.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "self-runner",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 7,
+        "result": "gen7-self-runner.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "navigation-anchor-chaser-self-runner",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 7,
+        "result": "gen7-navigation-anchor-chaser-self-runner.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "balanced-route-runner",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 7,
+        "result": "gen7-balanced-route-runner.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "navigation-anchor-chaser-balanced-route-runner",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 7,
+        "result": "gen7-navigation-anchor-chaser-balanced-route-runner.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "champion-pair",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 8,
+        "result": "gen8-champion-pair.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "navigation-anchor-chaser",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 8,
+        "result": "gen8-navigation-anchor-chaser.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "self-runner",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 8,
+        "result": "gen8-self-runner.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "navigation-anchor-chaser-self-runner",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 8,
+        "result": "gen8-navigation-anchor-chaser-self-runner.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "balanced-route-runner",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 8,
+        "result": "gen8-balanced-route-runner.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "navigation-anchor-chaser-balanced-route-runner",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 8,
+        "result": "gen8-navigation-anchor-chaser-balanced-route-runner.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "champion-pair",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 9,
+        "result": "gen9-champion-pair.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "navigation-anchor-chaser",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 9,
+        "result": "gen9-navigation-anchor-chaser.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "route-runner",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 9,
+        "result": "gen9-route-runner.json",
+        "retries": 0
+      },
+      {
+        "attempts": 1,
+        "candidate_variant": "navigation-anchor-chaser-route-runner",
+        "committed": true,
+        "exit_codes": [
+          0
+        ],
+        "generation": 9,
+        "result": "gen9-navigation-anchor-chaser-route-runner.json",
+        "retries": 0
+      }
+    ],
+    "first_attempt_successes": 16,
+    "native_failures": 0,
+    "retries": 0
+  }
+}

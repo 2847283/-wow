@@ -1,0 +1,11 @@
+[Gen 6] chaser=1484.3 runner=1545.1
+[Gen 6] chaser=1484.3 runner=1545.1
+[Gen 7] chaser=1495.8 runner=1254.4
+[Gen 8] chaser=1630.5 runner=1292.8
+[Gen 9] chaser=1482.8 runner=877.0
+[main] command=train-safe  seed=random
+[train-safe] resume run=runner-hof-diversity-smoke-20260809-v1 from gen6 seed=2026080255
+[train-safe] gen6 worker exceeded 300s; retry 1/8
+[train-safe] gen6 worker exit 3221225477; retry 2/8
+[train-safe] gen9 worker exceeded 300s; retry 1/8
+[train-safe] completed run=runner-hof-diversity-smoke-20260809-v1 generations=10; final is gen9

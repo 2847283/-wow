@@ -1,0 +1,27 @@
+Windows fatal exception: access violation
+
+Current thread (most recent call first):
+  File "F:\东西\智能体\项目\ai小玩意2\src\game_env.py", line 603 in sense
+  File "F:\东西\智能体\项目\ai小玩意2\src\navigation_guard.py", line 64 in _waypoint_action
+  File "F:\东西\智能体\项目\ai小玩意2\src\navigation_guard.py", line 105 in resolve
+  File "F:\东西\智能体\项目\ai小玩意2\src\game_env.py", line 1259 in step
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 249 in _run_actors
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 373 in play
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 417 in evaluate_generation
+  File "F:\东西\智能体\项目\ai小玩意2\src\resilient_training.py", line 462 in run_one_generation
+  File "F:\东西\智能体\项目\ai小玩意2\src\resilient_training.py", line 695 in <module>
+  File "<frozen runpy>", line 88 in _run_code
+  File "<frozen runpy>", line 198 in _run_module_as_main
+Windows fatal exception: access violation
+
+Current thread (most recent call first):
+  File "F:\东西\智能体\项目\ai小玩意2\src\navigation_guard.py", line 85 in _waypoint_action
+  File "F:\东西\智能体\项目\ai小玩意2\src\navigation_guard.py", line 105 in resolve
+  File "F:\东西\智能体\项目\ai小玩意2\src\game_env.py", line 1270 in step
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 249 in _run_actors
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 373 in play
+  File "F:\东西\智能体\项目\ai小玩意2\src\neat_evaluator.py", line 409 in evaluate_generation
+  File "F:\东西\智能体\项目\ai小玩意2\src\resilient_training.py", line 462 in run_one_generation
+  File "F:\东西\智能体\项目\ai小玩意2\src\resilient_training.py", line 695 in <module>
+  File "<frozen runpy>", line 88 in _run_code
+  File "<frozen runpy>", line 198 in _run_module_as_main

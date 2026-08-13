@@ -1,0 +1,15 @@
+[Gen 3] chaser=1572.6 runner=1620.9
+[Gen 4] chaser=1350.5 runner=1583.7
+[Gen 5] chaser=1607.9 runner=1753.3
+[Gen 6] chaser=1593.4 runner=1436.3
+[Gen 7] chaser=1601.7 runner=1813.9
+[Gen 8] chaser=1476.1 runner=1811.3
+[Gen 9] chaser=1302.0 runner=1595.4
+[main] command=train-safe  seed=random
+[train-safe] resume run=hof-phenotype-dedup-smoke-20260809-v1 from gen3 seed=2026080254
+[train-safe] gen4 worker exceeded 300s; retry 1/8
+[train-safe] gen6 worker exit 3221225477; retry 1/8
+[train-safe] gen7 worker exit 3221225477; retry 1/8
+[train-safe] gen8 worker exceeded 300s; retry 1/8
+[train-safe] gen9 worker exceeded 300s; retry 1/8
+[train-safe] completed run=hof-phenotype-dedup-smoke-20260809-v1 generations=10; final is gen9

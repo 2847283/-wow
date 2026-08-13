@@ -1,0 +1,30 @@
+Run: runner-self-specialist-smoke-20260811-v2
+Seed: 2026080254
+Behavior SHA-256: 2a1dca4180398bd2655e99a8a7b951d2bebf3015f2b2d09b5f056b6b2ab35b02
+
+Fresh command:
+  .\venv\Scripts\python.exe .\main.py --seed 2026080254 --fresh --run-id runner-self-specialist-smoke-20260811-v2 train-safe 3
+Result: exit 0, root committed gen2 / next_generation 3.
+Supervisor events:
+  gen1 worker exceeded 300s; retry 1/8
+  gen2 worker exceeded 300s; retry 1/8
+
+Resume command (no seed override):
+  .\venv\Scripts\python.exe .\main.py --run-id runner-self-specialist-smoke-20260811-v2 train-safe 10
+Result: exit 0, root committed gen9 / next_generation 10.
+Supervisor events:
+  gen3 worker exit 3221225477; retry 1/8
+  gen7 worker exceeded 300s; retry 1/8
+  gen7 worker exit 1; retry 2/8
+  gen7 worker exit 1; retry 3/8
+  gen8 worker exceeded 300s; retry 1/8
+
+The gen3 stderr contained a Windows access violation. The two gen7 exit-1
+workers raised RuntimeError after an impossible KeyError on cell[0] in pure
+Python movement code. These failures occurred before a generation commit and
+were isolated by the supervisor. They are evidence that the native/random
+memory-corruption problem remains isolated, not fixed or root-caused.
+
+No-op checks:
+  train-safe 3 after gen2: 41 files before/after, 0 changed.
+  train-safe 10 after gen9: 125 files before/after, 0 changed.

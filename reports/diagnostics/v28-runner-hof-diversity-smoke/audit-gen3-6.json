@@ -1,0 +1,194 @@
+{
+  "kind": "development-candidate-audit",
+  "run_id": "runner-hof-diversity-smoke-20260809-v1",
+  "generation_range": [
+    3,
+    6
+  ],
+  "seed": 2026080241,
+  "maze_count": 24,
+  "candidate_protocol_version": 4,
+  "baseline_random_capture": 0.4583333333333333,
+  "integrity": {
+    "source_sha256_all_match": true,
+    "maze_fingerprints_all_match_independent_suite": true,
+    "maze_fingerprints_all_match_baseline": true,
+    "metrics_complete": true
+  },
+  "workers": {
+    "canonical_results": 10,
+    "first_attempt_successes": 10,
+    "retries": 0,
+    "native_failures": 0
+  },
+  "canonicalization": {
+    "generation_3": {
+      "champion-pair": [],
+      "navigation-anchor-chaser": [],
+      "route-runner": [],
+      "navigation-anchor-chaser-route-runner": [],
+      "unavailable": [
+        "balanced-route-runner",
+        "navigation-anchor-chaser-balanced-route-runner"
+      ]
+    },
+    "generation_4": {
+      "champion-pair": [
+        "route-runner",
+        "balanced-route-runner"
+      ],
+      "navigation-anchor-chaser": [
+        "navigation-anchor-chaser-route-runner",
+        "navigation-anchor-chaser-balanced-route-runner"
+      ]
+    },
+    "generation_5": {
+      "champion-pair": [
+        "route-runner"
+      ],
+      "navigation-anchor-chaser": [
+        "navigation-anchor-chaser-route-runner"
+      ],
+      "unavailable": [
+        "balanced-route-runner",
+        "navigation-anchor-chaser-balanced-route-runner"
+      ]
+    },
+    "generation_6": {
+      "champion-pair": [
+        "route-runner",
+        "balanced-route-runner"
+      ],
+      "navigation-anchor-chaser": [
+        "navigation-anchor-chaser-route-runner",
+        "navigation-anchor-chaser-balanced-route-runner"
+      ]
+    }
+  },
+  "candidates": [
+    {
+      "generation": 3,
+      "candidate_variant": "champion-pair",
+      "self_play_runner_survival": 0.041666666666666664,
+      "route_greedy_runner_survival": 0.16666666666666666,
+      "chaser_vs_random_capture": 1.0,
+      "passed": false,
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival"
+      ]
+    },
+    {
+      "generation": 3,
+      "candidate_variant": "navigation-anchor-chaser",
+      "self_play_runner_survival": 0.041666666666666664,
+      "route_greedy_runner_survival": 0.16666666666666666,
+      "chaser_vs_random_capture": 1.0,
+      "passed": false,
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival"
+      ]
+    },
+    {
+      "generation": 3,
+      "candidate_variant": "route-runner",
+      "self_play_runner_survival": 0.0,
+      "route_greedy_runner_survival": 0.20833333333333334,
+      "chaser_vs_random_capture": 1.0,
+      "passed": false,
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival"
+      ]
+    },
+    {
+      "generation": 3,
+      "candidate_variant": "navigation-anchor-chaser-route-runner",
+      "self_play_runner_survival": 0.0,
+      "route_greedy_runner_survival": 0.20833333333333334,
+      "chaser_vs_random_capture": 1.0,
+      "passed": false,
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival"
+      ]
+    },
+    {
+      "generation": 4,
+      "candidate_variant": "champion-pair",
+      "self_play_runner_survival": 0.041666666666666664,
+      "route_greedy_runner_survival": 0.16666666666666666,
+      "chaser_vs_random_capture": 1.0,
+      "passed": false,
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival"
+      ]
+    },
+    {
+      "generation": 4,
+      "candidate_variant": "navigation-anchor-chaser",
+      "self_play_runner_survival": 0.041666666666666664,
+      "route_greedy_runner_survival": 0.16666666666666666,
+      "chaser_vs_random_capture": 1.0,
+      "passed": false,
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival"
+      ]
+    },
+    {
+      "generation": 5,
+      "candidate_variant": "champion-pair",
+      "self_play_runner_survival": 0.08333333333333333,
+      "route_greedy_runner_survival": 0.08333333333333333,
+      "chaser_vs_random_capture": 1.0,
+      "passed": false,
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival",
+        "abab_events",
+        "recovery_dependency"
+      ]
+    },
+    {
+      "generation": 5,
+      "candidate_variant": "navigation-anchor-chaser",
+      "self_play_runner_survival": 0.08333333333333333,
+      "route_greedy_runner_survival": 0.08333333333333333,
+      "chaser_vs_random_capture": 1.0,
+      "passed": false,
+      "failed_checks": [
+        "runner_vs_route_greedy_survival",
+        "self_play_runner_survival",
+        "abab_events",
+        "recovery_dependency"
+      ]
+    },
+    {
+      "generation": 6,
+      "candidate_variant": "champion-pair",
+      "self_play_runner_survival": 0.08333333333333333,
+      "route_greedy_runner_survival": 0.25,
+      "chaser_vs_random_capture": 1.0,
+      "passed": false,
+      "failed_checks": [
+        "self_play_runner_survival",
+        "recovery_dependency"
+      ]
+    },
+    {
+      "generation": 6,
+      "candidate_variant": "navigation-anchor-chaser",
+      "self_play_runner_survival": 0.08333333333333333,
+      "route_greedy_runner_survival": 0.25,
+      "chaser_vs_random_capture": 1.0,
+      "passed": false,
+      "failed_checks": [
+        "self_play_runner_survival",
+        "recovery_dependency"
+      ]
+    }
+  ]
+}

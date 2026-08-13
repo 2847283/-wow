@@ -1,0 +1,149 @@
+{
+  "kind": "development-candidate-audit",
+  "run_id": "runner-hof-topology-smoke-20260811-v1",
+  "generation_range": [
+    3,
+    6
+  ],
+  "seed": 2026080241,
+  "maze_count": 24,
+  "candidate_protocol_version": 5,
+  "integrity": {
+    "canonical_coverage_complete": true,
+    "source_sha256_all_match": true,
+    "maze_fingerprints_all_match_independent_suite": true,
+    "maze_fingerprints_all_match_baseline": true,
+    "metrics_complete": true,
+    "run_files_unchanged": true
+  },
+  "run_hash": {
+    "scope": "manifest.json, training_state.pkl, generations/**/*",
+    "file_count": 124,
+    "before_sha256": "096a2c11e7083c44524c37486a3c2e04b8282ede9612dd56cdb5f1f183f7d815",
+    "after_sha256": "096a2c11e7083c44524c37486a3c2e04b8282ede9612dd56cdb5f1f183f7d815",
+    "root_manifest_sha256": "3a7f68b78daee36d689f460e6949b8280c84ccb75e952bef024315d3f5f85c90",
+    "training_state_sha256": "b673f23cb1f64f9c3cf4935f1df99fa6c97b2e1d87afe7de4071d92b94763f0b"
+  },
+  "canonical_counts": {
+    "generation_3": 4,
+    "generation_4": 8,
+    "generation_5": 2,
+    "generation_6": 6,
+    "total": 20
+  },
+  "workers": {
+    "committed_results": 20,
+    "first_attempt_successes": 20,
+    "total_launches": 20,
+    "retries": 0,
+    "native_access_violations": 0
+  },
+  "gate_summary": {
+    "passed_candidates": 2,
+    "navigation_clean_candidates": 8,
+    "random_capture_min": 1.0,
+    "failure_counts": {
+      "runner_vs_route_greedy_survival": 12,
+      "self_play_runner_survival": 18,
+      "blocked_30": 0,
+      "wall_events": 0,
+      "abab_events": 12,
+      "recovery_dependency": 6,
+      "recovery_duration": 0,
+      "random_runner_regression": 0
+    }
+  },
+  "passed": [
+    {
+      "generation": 3,
+      "candidate_variant": "balanced-route-runner",
+      "self_play_runner_survival": 0.4583333333333333,
+      "route_greedy_runner_survival": 0.4583333333333333,
+      "chaser_vs_random_capture": 1.0,
+      "failed_checks": []
+    },
+    {
+      "generation": 3,
+      "candidate_variant": "navigation-anchor-chaser-balanced-route-runner",
+      "self_play_runner_survival": 0.4583333333333333,
+      "route_greedy_runner_survival": 0.4583333333333333,
+      "chaser_vs_random_capture": 1.0,
+      "failed_checks": []
+    }
+  ],
+  "near_pass": {
+    "generation": 4,
+    "candidate_variants": [
+      "champion-pair",
+      "navigation-anchor-chaser"
+    ],
+    "self_play_runner_survival": 0.4166666666666667,
+    "route_greedy_runner_survival": 0.4583333333333333,
+    "chaser_vs_random_capture": 1.0,
+    "failed_checks": [
+      "self_play_runner_survival"
+    ]
+  },
+  "self_runner_identity": {
+    "generation_3": {
+      "distinct": false
+    },
+    "generation_4": {
+      "distinct": true,
+      "champion_sha256": "2971714b2eac448be24774bcb06ec3cce9af36e4731f39c104fbd62ff4bbb87f",
+      "self_sha256": "86cbb67c86efc1e70906797094c48eccd221603f625c0cbb09e9b183148a1d57",
+      "self_play_runner_survival": 0.041666666666666664,
+      "route_greedy_runner_survival": 0.041666666666666664
+    },
+    "generation_5": {
+      "distinct": false
+    },
+    "generation_6": {
+      "distinct": true,
+      "champion_sha256": "2caf23a133cbdc4ac51a96b27883e2f581f2cd21c2d0e45ec4ac768506504dfb",
+      "self_sha256": "97a213ba00a2f36777a356577b14d0c8b4ce0eb0da95b7b0f7663227abd029bd",
+      "self_play_runner_survival": 0.0,
+      "route_greedy_runner_survival": 0.0
+    }
+  },
+  "paired_comparison": {
+    "peer_run_id": "runner-self-specialist-smoke-20260811-v2",
+    "training_seed": 2026080254,
+    "common_candidates": 14,
+    "mean_delta": {
+      "self_play_runner_survival": 0.05952380952380953,
+      "route_greedy_runner_survival": -0.059523809523809534,
+      "chaser_vs_random_capture": 0.0
+    },
+    "strongest_improvement": {
+      "generation": 3,
+      "candidate_variant": "balanced-route-runner",
+      "topology": {
+        "self_play_runner_survival": 0.4583333333333333,
+        "route_greedy_runner_survival": 0.4583333333333333,
+        "navigation_clean": true
+      },
+      "self_specialist": {
+        "self_play_runner_survival": 0.08333333333333333,
+        "route_greedy_runner_survival": 0.16666666666666666,
+        "navigation_clean": false
+      },
+      "delta": {
+        "self_play_runner_survival": 0.375,
+        "route_greedy_runner_survival": 0.29166666666666663
+      }
+    },
+    "late_regression": {
+      "generation": 6,
+      "candidate_variant": "route-runner",
+      "topology": {
+        "self_play_runner_survival": 0.0,
+        "route_greedy_runner_survival": 0.041666666666666664
+      },
+      "self_specialist": {
+        "self_play_runner_survival": 0.20833333333333334,
+        "route_greedy_runner_survival": 0.5416666666666666
+      }
+    }
+  }
+}

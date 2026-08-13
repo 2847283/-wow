@@ -1,0 +1,9 @@
+Windows fatal exception: access violation
+
+Current thread (most recent call first):
+  File "F:\东西\智能体\项目\ai小玩意2\venv\Lib\site-packages\neat\species.py", line 92 in speciate
+  File "F:\东西\智能体\项目\ai小玩意2\src\training_loop.py", line 59 in _next_generation
+  File "F:\东西\智能体\项目\ai小玩意2\src\resilient_training.py", line 488 in run_one_generation
+  File "F:\东西\智能体\项目\ai小玩意2\src\resilient_training.py", line 695 in <module>
+  File "<frozen runpy>", line 88 in _run_code
+  File "<frozen runpy>", line 198 in _run_module_as_main

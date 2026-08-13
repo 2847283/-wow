@@ -1,0 +1,2711 @@
+{
+  "aligned_gains": false,
+  "cell_commitment": false,
+  "force_current_sensor": false,
+  "maze_count": 24,
+  "maze_fingerprints": [
+    "5eba9ba18b91517207d1f6b7db6585ee81ed311bdab5d70f339ea724c43e5ad1",
+    "2e2c307ac6d061f8ca2381473ddb58d0402b79d5b1face6422bf9bc500cd5e1e",
+    "83f0142afc195e6b5d942ab9c5d804f56e67bb9d24ff5d108765bbd0f0f5d2f2",
+    "0a711edccde9a07d39ad8928c1c1184d2e84e21e30ebf16b2278e5b0b1f3391b",
+    "bc523d1fcb309258d003a65c9e4d1493d9ec871282f7a63d14f1ae02f4743f72",
+    "268c47a94fe13272707e2bccb987ff9b3f3d17f72cf84f91750c8c15e1dbb2c6",
+    "30de15f0fe072dd221d36ae49bde70c4733ee3dacb7842c13ef9f797ee1a8d97",
+    "7851e7261c7fe6c253ef3c222eedf2fc7e476674b50f598e7c058aef626edfd4",
+    "7fe9a0feb1440815638b8f6e7316e5596c1a376470c3edd0381231b34676cf37",
+    "b5caa1e5f50400af8de4e142ceacf9ac8bf382205de16bf723e967509969a046",
+    "5229e232505b0c39ec34f5189368fd29c3a158a9a2e52fefe2459d27199d887d",
+    "d295c9762cecff4d876f3e0a5ef46e8c4c3758b05f518e313c33283938eabb2a",
+    "5adde839481b4ba7b79f271754b2a41611d0d3a18fc63959d63766a0d448fb38",
+    "e9984bbaead9bfc3f931fd3a8859c0f2f916a8d533d47dee9af80c902c0a9fca",
+    "f4859336b2b4c15df5f40d4a2aad8dabcc78f271b37627b0e287bb0d55b35499",
+    "8266add5f44dc62175ec7a35fb657a633aac980202c5e4196f7d9b02abfcaa31",
+    "4a186ceb5a001a788dde55c9d5bc3f6bc683b453af8cf0f197e430428946e1d2",
+    "1e8644b6a9dabe185e548a93e8b19b5e9f9733aabf4f5db5e5003f4b49c6269b",
+    "213761c21afde0ab885b2ce75d9151cef397f80f71b3c47a1ad69340a97cdcb3",
+    "7b476cfa9059791afbdf8c5bcd6e35e141ad14b26ef9fd1a0e0e2aa14af2e826",
+    "1ab454c5fb773d4b56ba4fe7edf229a9377e42b57bcf13644f5681d6ed03a86f",
+    "15f9081d00b56e3681518b10ef820e79aba5cd5f952255ffc01a94283321b966",
+    "e79de59334f33e4542b7314d90412b49962cd296661e7164fe9bce6284e40bf2",
+    "20a87002160f56bb5df03d588b7334e07bdbc1d84ae6d3239d3ec7349b89d86a"
+  ],
+  "models": {
+    "baseline": {
+      "generation": 31,
+      "label": "selected-gen31",
+      "matchups": {
+        "ai_self_play": {
+          "chaser_wins": 18,
+          "games": 24,
+          "roles": {
+            "chaser": {
+              "abab_events": 2,
+              "abab_games": 1,
+              "abab_with_goal_change": 2,
+              "abab_with_guard_transition": 0,
+              "cell_transitions": 1265,
+              "examples": [
+                {
+                  "after_position": [
+                    730.0,
+                    70.0
+                  ],
+                  "before_position": [
+                    725.0,
+                    70.0
+                  ],
+                  "cell": [
+                    36,
+                    3
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 94,
+                  "goal": [
+                    38,
+                    20
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1784.0,
+                  "route_distance_before": 1785.0,
+                  "waypoint": [
+                    0.25,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    725.0,
+                    80.0
+                  ],
+                  "before_position": [
+                    730.0,
+                    80.0
+                  ],
+                  "cell": [
+                    36,
+                    4
+                  ],
+                  "controller_action": 3,
+                  "final_action": 3,
+                  "frame": 127,
+                  "goal": [
+                    38,
+                    20
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 3,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1775.0,
+                  "route_distance_before": 1774.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    725.0,
+                    85.0
+                  ],
+                  "before_position": [
+                    730.0,
+                    85.0
+                  ],
+                  "cell": [
+                    36,
+                    4
+                  ],
+                  "controller_action": 3,
+                  "final_action": 3,
+                  "frame": 160,
+                  "goal": [
+                    38,
+                    20
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 3,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1774.0,
+                  "route_distance_before": 1765.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    725.0,
+                    90.0
+                  ],
+                  "before_position": [
+                    730.0,
+                    90.0
+                  ],
+                  "cell": [
+                    36,
+                    4
+                  ],
+                  "controller_action": 3,
+                  "final_action": 3,
+                  "frame": 193,
+                  "goal": [
+                    38,
+                    20
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 3,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1765.0,
+                  "route_distance_before": 1764.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    725.0,
+                    95.0
+                  ],
+                  "before_position": [
+                    730.0,
+                    95.0
+                  ],
+                  "cell": [
+                    36,
+                    4
+                  ],
+                  "controller_action": 3,
+                  "final_action": 3,
+                  "frame": 226,
+                  "goal": [
+                    38,
+                    20
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 3,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1764.0,
+                  "route_distance_before": 1755.0,
+                  "waypoint": [
+                    0.0,
+                    0.75
+                  ]
+                },
+                {
+                  "after_position": [
+                    725.0,
+                    100.0
+                  ],
+                  "before_position": [
+                    730.0,
+                    100.0
+                  ],
+                  "cell": [
+                    36,
+                    5
+                  ],
+                  "controller_action": 3,
+                  "final_action": 3,
+                  "frame": 259,
+                  "goal": [
+                    38,
+                    20
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 3,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1755.0,
+                  "route_distance_before": 1754.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    725.0,
+                    105.0
+                  ],
+                  "before_position": [
+                    730.0,
+                    105.0
+                  ],
+                  "cell": [
+                    36,
+                    5
+                  ],
+                  "controller_action": 3,
+                  "final_action": 3,
+                  "frame": 292,
+                  "goal": [
+                    38,
+                    20
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 3,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1754.0,
+                  "route_distance_before": 1745.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    725.0,
+                    110.0
+                  ],
+                  "before_position": [
+                    730.0,
+                    110.0
+                  ],
+                  "cell": [
+                    36,
+                    5
+                  ],
+                  "controller_action": 3,
+                  "final_action": 3,
+                  "frame": 325,
+                  "goal": [
+                    38,
+                    20
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 3,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1745.0,
+                  "route_distance_before": 1744.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                }
+              ],
+              "goal_changes": 772,
+              "guarded_games": 24,
+              "max_actual_blocked_streak": 0,
+              "max_illegal_request_streak": 2,
+              "max_no_progress_frames": 36,
+              "max_recovery_frames": 7,
+              "observed_frames": 9350,
+              "raw_gain_disagreement_frames": 0,
+              "raw_reverse_frames": 3035,
+              "raw_waypoint_disagreement_frames": 2419,
+              "recovery_games": 7,
+              "recovery_reasons": {
+                "abab-oscillation": 1,
+                "no-route-progress": 104
+              },
+              "recovery_triggers": 105,
+              "wall_event_games": 0,
+              "waypoint_gain_disagreement_frames": 0,
+              "waypoint_reverse_frames": 67
+            },
+            "runner": {
+              "abab_events": 2,
+              "abab_games": 1,
+              "abab_with_goal_change": 2,
+              "abab_with_guard_transition": 0,
+              "cell_transitions": 774,
+              "examples": [
+                {
+                  "after_position": [
+                    34.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    30.0,
+                    30.0
+                  ],
+                  "cell": [
+                    1,
+                    1
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 132,
+                  "goal": [
+                    1,
+                    8
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 144.0,
+                  "route_distance_before": 140.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    34.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    30.0,
+                    30.0
+                  ],
+                  "cell": [
+                    1,
+                    1
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 166,
+                  "goal": [
+                    1,
+                    8
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 144.0,
+                  "route_distance_before": 140.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    34.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    30.0,
+                    30.0
+                  ],
+                  "cell": [
+                    1,
+                    1
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 200,
+                  "goal": [
+                    1,
+                    8
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 144.0,
+                  "route_distance_before": 140.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    270.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    266.0,
+                    30.0
+                  ],
+                  "cell": [
+                    13,
+                    1
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 309,
+                  "goal": [
+                    38,
+                    28
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 2400.0,
+                  "route_distance_before": 2404.0,
+                  "waypoint": [
+                    0.2,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    270.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    266.0,
+                    30.0
+                  ],
+                  "cell": [
+                    13,
+                    1
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 343,
+                  "goal": [
+                    38,
+                    28
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 2400.0,
+                  "route_distance_before": 2404.0,
+                  "waypoint": [
+                    0.2,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    270.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    266.0,
+                    30.0
+                  ],
+                  "cell": [
+                    13,
+                    1
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 377,
+                  "goal": [
+                    38,
+                    28
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 2400.0,
+                  "route_distance_before": 2404.0,
+                  "waypoint": [
+                    0.2,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    270.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    266.0,
+                    30.0
+                  ],
+                  "cell": [
+                    13,
+                    1
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 411,
+                  "goal": [
+                    38,
+                    28
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 2400.0,
+                  "route_distance_before": 2404.0,
+                  "waypoint": [
+                    0.2,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    766.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    770.0,
+                    30.0
+                  ],
+                  "cell": [
+                    38,
+                    1
+                  ],
+                  "controller_action": 3,
+                  "final_action": 3,
+                  "frame": 132,
+                  "goal": [
+                    38,
+                    8
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    3
+                  ],
+                  "maze_index": 1,
+                  "raw_action": 3,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 144.0,
+                  "route_distance_before": 140.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                }
+              ],
+              "goal_changes": 150,
+              "guarded_games": 24,
+              "max_actual_blocked_streak": 0,
+              "max_illegal_request_streak": 0,
+              "max_no_progress_frames": 36,
+              "max_recovery_frames": 6,
+              "observed_frames": 9350,
+              "raw_gain_disagreement_frames": 0,
+              "raw_reverse_frames": 5128,
+              "raw_waypoint_disagreement_frames": 3568,
+              "recovery_games": 18,
+              "recovery_reasons": {
+                "abab-oscillation": 1,
+                "no-route-progress": 161
+              },
+              "recovery_triggers": 162,
+              "wall_event_games": 0,
+              "waypoint_gain_disagreement_frames": 0,
+              "waypoint_reverse_frames": 133
+            }
+          },
+          "runner_wins": 6
+        },
+        "chaser_vs_random": {
+          "chaser_wins": 16,
+          "games": 24,
+          "roles": {
+            "chaser": {
+              "abab_events": 17,
+              "abab_games": 8,
+              "abab_with_goal_change": 16,
+              "abab_with_guard_transition": 0,
+              "cell_transitions": 1351,
+              "examples": [
+                {
+                  "after_position": [
+                    730.0,
+                    70.0
+                  ],
+                  "before_position": [
+                    725.0,
+                    70.0
+                  ],
+                  "cell": [
+                    36,
+                    3
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 94,
+                  "goal": [
+                    32,
+                    22
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1668.944271909999,
+                  "route_distance_before": 1670.6568542494924,
+                  "waypoint": [
+                    0.25,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    730.0,
+                    80.0
+                  ],
+                  "before_position": [
+                    725.0,
+                    80.0
+                  ],
+                  "cell": [
+                    36,
+                    4
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 128,
+                  "goal": [
+                    32,
+                    22
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1655.6568542494924,
+                  "route_distance_before": 1660.6568542494924,
+                  "waypoint": [
+                    0.25,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    725.0,
+                    90.0
+                  ],
+                  "before_position": [
+                    730.0,
+                    90.0
+                  ],
+                  "cell": [
+                    36,
+                    4
+                  ],
+                  "controller_action": 3,
+                  "final_action": 3,
+                  "frame": 161,
+                  "goal": [
+                    32,
+                    22
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 3,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1649.0,
+                  "route_distance_before": 1644.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    725.0,
+                    95.0
+                  ],
+                  "before_position": [
+                    730.0,
+                    95.0
+                  ],
+                  "cell": [
+                    36,
+                    4
+                  ],
+                  "controller_action": 3,
+                  "final_action": 3,
+                  "frame": 194,
+                  "goal": [
+                    32,
+                    22
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 3,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1651.3137084989849,
+                  "route_distance_before": 1643.944271909999,
+                  "waypoint": [
+                    0.0,
+                    0.75
+                  ]
+                },
+                {
+                  "after_position": [
+                    730.0,
+                    100.0
+                  ],
+                  "before_position": [
+                    725.0,
+                    100.0
+                  ],
+                  "cell": [
+                    36,
+                    5
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 250,
+                  "goal": [
+                    33,
+                    23
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1675.6568542494924,
+                  "route_distance_before": 1679.0,
+                  "waypoint": [
+                    0.25,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    725.0,
+                    115.0
+                  ],
+                  "before_position": [
+                    730.0,
+                    115.0
+                  ],
+                  "cell": [
+                    36,
+                    5
+                  ],
+                  "controller_action": 3,
+                  "final_action": 3,
+                  "frame": 306,
+                  "goal": [
+                    33,
+                    22
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 3,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1644.0,
+                  "route_distance_before": 1635.0,
+                  "waypoint": [
+                    0.0,
+                    0.75
+                  ]
+                },
+                {
+                  "after_position": [
+                    725.0,
+                    120.0
+                  ],
+                  "before_position": [
+                    730.0,
+                    120.0
+                  ],
+                  "cell": [
+                    36,
+                    6
+                  ],
+                  "controller_action": 3,
+                  "final_action": 3,
+                  "frame": 363,
+                  "goal": [
+                    32,
+                    21
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 3,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1603.0,
+                  "route_distance_before": 1598.944271909999,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    725.0,
+                    130.0
+                  ],
+                  "before_position": [
+                    730.0,
+                    130.0
+                  ],
+                  "cell": [
+                    36,
+                    6
+                  ],
+                  "controller_action": 3,
+                  "final_action": 3,
+                  "frame": 397,
+                  "goal": [
+                    33,
+                    20
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 2,
+                  "raw_action": 3,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 1633.944271909999,
+                  "route_distance_before": 1628.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                }
+              ],
+              "goal_changes": 2186,
+              "guarded_games": 24,
+              "max_actual_blocked_streak": 0,
+              "max_illegal_request_streak": 4,
+              "max_no_progress_frames": 36,
+              "max_recovery_frames": 6,
+              "observed_frames": 13598,
+              "raw_gain_disagreement_frames": 0,
+              "raw_reverse_frames": 4820,
+              "raw_waypoint_disagreement_frames": 5566,
+              "recovery_games": 17,
+              "recovery_reasons": {
+                "abab-oscillation": 13,
+                "no-route-progress": 174
+              },
+              "recovery_triggers": 187,
+              "wall_event_games": 0,
+              "waypoint_gain_disagreement_frames": 0,
+              "waypoint_reverse_frames": 72
+            },
+            "runner": {
+              "abab_events": 0,
+              "abab_games": 0,
+              "abab_with_goal_change": 0,
+              "abab_with_guard_transition": 0,
+              "cell_transitions": 0,
+              "examples": [],
+              "goal_changes": 33,
+              "guarded_games": 0,
+              "max_actual_blocked_streak": 0,
+              "max_illegal_request_streak": 0,
+              "max_no_progress_frames": 0,
+              "max_recovery_frames": 0,
+              "observed_frames": 0,
+              "raw_gain_disagreement_frames": 0,
+              "raw_reverse_frames": 2201,
+              "raw_waypoint_disagreement_frames": 0,
+              "recovery_games": 0,
+              "recovery_reasons": {},
+              "recovery_triggers": 0,
+              "wall_event_games": 0,
+              "waypoint_gain_disagreement_frames": 0,
+              "waypoint_reverse_frames": 0
+            }
+          },
+          "runner_wins": 8
+        },
+        "route_greedy_vs_runner": {
+          "chaser_wins": 24,
+          "games": 24,
+          "roles": {
+            "chaser": {
+              "abab_events": 0,
+              "abab_games": 0,
+              "abab_with_goal_change": 0,
+              "abab_with_guard_transition": 0,
+              "cell_transitions": 0,
+              "examples": [],
+              "goal_changes": 562,
+              "guarded_games": 0,
+              "max_actual_blocked_streak": 0,
+              "max_illegal_request_streak": 0,
+              "max_no_progress_frames": 0,
+              "max_recovery_frames": 0,
+              "observed_frames": 0,
+              "raw_gain_disagreement_frames": 0,
+              "raw_reverse_frames": 8,
+              "raw_waypoint_disagreement_frames": 0,
+              "recovery_games": 0,
+              "recovery_reasons": {},
+              "recovery_triggers": 0,
+              "wall_event_games": 0,
+              "waypoint_gain_disagreement_frames": 0,
+              "waypoint_reverse_frames": 0
+            },
+            "runner": {
+              "abab_events": 0,
+              "abab_games": 0,
+              "abab_with_goal_change": 0,
+              "abab_with_guard_transition": 0,
+              "cell_transitions": 568,
+              "examples": [
+                {
+                  "after_position": [
+                    34.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    30.0,
+                    30.0
+                  ],
+                  "cell": [
+                    1,
+                    1
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 132,
+                  "goal": [
+                    1,
+                    8
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 144.0,
+                  "route_distance_before": 140.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    34.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    30.0,
+                    30.0
+                  ],
+                  "cell": [
+                    1,
+                    1
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 166,
+                  "goal": [
+                    1,
+                    8
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 144.0,
+                  "route_distance_before": 140.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    34.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    30.0,
+                    30.0
+                  ],
+                  "cell": [
+                    1,
+                    1
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 200,
+                  "goal": [
+                    1,
+                    8
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 144.0,
+                  "route_distance_before": 140.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    270.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    266.0,
+                    30.0
+                  ],
+                  "cell": [
+                    13,
+                    1
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 309,
+                  "goal": [
+                    38,
+                    28
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 2400.0,
+                  "route_distance_before": 2404.0,
+                  "waypoint": [
+                    0.2,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    270.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    266.0,
+                    30.0
+                  ],
+                  "cell": [
+                    13,
+                    1
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 343,
+                  "goal": [
+                    38,
+                    28
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 2400.0,
+                  "route_distance_before": 2404.0,
+                  "waypoint": [
+                    0.2,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    270.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    266.0,
+                    30.0
+                  ],
+                  "cell": [
+                    13,
+                    1
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 377,
+                  "goal": [
+                    38,
+                    28
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 2400.0,
+                  "route_distance_before": 2404.0,
+                  "waypoint": [
+                    0.2,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    270.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    266.0,
+                    30.0
+                  ],
+                  "cell": [
+                    13,
+                    1
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 411,
+                  "goal": [
+                    38,
+                    28
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 2400.0,
+                  "route_distance_before": 2404.0,
+                  "waypoint": [
+                    0.2,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    766.0,
+                    30.0
+                  ],
+                  "before_position": [
+                    770.0,
+                    30.0
+                  ],
+                  "cell": [
+                    38,
+                    1
+                  ],
+                  "controller_action": 3,
+                  "final_action": 3,
+                  "frame": 132,
+                  "goal": [
+                    38,
+                    8
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    3
+                  ],
+                  "maze_index": 1,
+                  "raw_action": 3,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 144.0,
+                  "route_distance_before": 140.0,
+                  "waypoint": [
+                    0.0,
+                    1.0
+                  ]
+                }
+              ],
+              "goal_changes": 33,
+              "guarded_games": 24,
+              "max_actual_blocked_streak": 0,
+              "max_illegal_request_streak": 0,
+              "max_no_progress_frames": 36,
+              "max_recovery_frames": 6,
+              "observed_frames": 5348,
+              "raw_gain_disagreement_frames": 0,
+              "raw_reverse_frames": 2436,
+              "raw_waypoint_disagreement_frames": 1860,
+              "recovery_games": 16,
+              "recovery_reasons": {
+                "no-route-progress": 74
+              },
+              "recovery_triggers": 74,
+              "wall_event_games": 0,
+              "waypoint_gain_disagreement_frames": 0,
+              "waypoint_reverse_frames": 14
+            }
+          },
+          "runner_wins": 0
+        }
+      },
+      "sensor_version": "runner-escape-wall-v3"
+    },
+    "candidate": {
+      "generation": 7,
+      "label": "navigation-runner-cell-exit-smoke-20260722-v1-gen7",
+      "matchups": {
+        "ai_self_play": {
+          "chaser_wins": 3,
+          "games": 24,
+          "roles": {
+            "chaser": {
+              "abab_events": 4,
+              "abab_games": 3,
+              "abab_with_goal_change": 3,
+              "abab_with_guard_transition": 0,
+              "cell_transitions": 878,
+              "examples": [
+                {
+                  "after_position": [
+                    670.0,
+                    450.0
+                  ],
+                  "before_position": [
+                    670.0,
+                    450.0
+                  ],
+                  "cell": [
+                    33,
+                    22
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 30,
+                  "goal": [
+                    15,
+                    2
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 0,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 2120.0,
+                  "route_distance_before": 2124.0,
+                  "waypoint": [
+                    0.0,
+                    -1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "before_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "cell": [
+                    38,
+                    27
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 84,
+                  "goal": [
+                    15,
+                    1
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 2346.313708498985,
+                  "route_distance_before": 2366.313708498985,
+                  "waypoint": [
+                    0.5,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "before_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "cell": [
+                    38,
+                    27
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 115,
+                  "goal": [
+                    16,
+                    1
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 2366.313708498985,
+                  "route_distance_before": 2346.313708498985,
+                  "waypoint": [
+                    0.5,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "before_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "cell": [
+                    38,
+                    27
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 148,
+                  "goal": [
+                    15,
+                    1
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 2346.313708498985,
+                  "route_distance_before": 2366.313708498985,
+                  "waypoint": [
+                    0.5,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "before_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "cell": [
+                    38,
+                    27
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 179,
+                  "goal": [
+                    16,
+                    1
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 2366.313708498985,
+                  "route_distance_before": 2346.313708498985,
+                  "waypoint": [
+                    0.5,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "before_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "cell": [
+                    38,
+                    27
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 212,
+                  "goal": [
+                    15,
+                    1
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 2346.313708498985,
+                  "route_distance_before": 2366.313708498985,
+                  "waypoint": [
+                    0.5,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "before_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "cell": [
+                    38,
+                    27
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 243,
+                  "goal": [
+                    16,
+                    1
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 2366.313708498985,
+                  "route_distance_before": 2346.313708498985,
+                  "waypoint": [
+                    0.5,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "before_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "cell": [
+                    38,
+                    27
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 276,
+                  "goal": [
+                    15,
+                    1
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 2346.313708498985,
+                  "route_distance_before": 2366.313708498985,
+                  "waypoint": [
+                    0.5,
+                    0.0
+                  ]
+                }
+              ],
+              "goal_changes": 14474,
+              "guarded_games": 24,
+              "max_actual_blocked_streak": 0,
+              "max_illegal_request_streak": 50,
+              "max_no_progress_frames": 51,
+              "max_recovery_frames": 20,
+              "observed_frames": 20032,
+              "raw_gain_disagreement_frames": 16968,
+              "raw_reverse_frames": 220,
+              "raw_waypoint_disagreement_frames": 11086,
+              "recovery_games": 24,
+              "recovery_reasons": {
+                "abab-oscillation": 2,
+                "illegal-request-streak": 191,
+                "no-route-progress": 303
+              },
+              "recovery_triggers": 496,
+              "wall_event_games": 12,
+              "waypoint_gain_disagreement_frames": 16009,
+              "waypoint_reverse_frames": 170
+            },
+            "runner": {
+              "abab_events": 33,
+              "abab_games": 4,
+              "abab_with_goal_change": 2,
+              "abab_with_guard_transition": 0,
+              "cell_transitions": 14492,
+              "examples": [
+                {
+                  "after_position": [
+                    586.0,
+                    510.0
+                  ],
+                  "before_position": [
+                    590.0,
+                    510.0
+                  ],
+                  "cell": [
+                    29,
+                    25
+                  ],
+                  "controller_action": 0,
+                  "final_action": 3,
+                  "frame": 8,
+                  "goal": [
+                    24,
+                    28
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    3
+                  ],
+                  "maze_index": 4,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 156.0,
+                  "route_distance_before": 160.0,
+                  "waypoint": [
+                    -1.0,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    562.0,
+                    510.0
+                  ],
+                  "before_position": [
+                    558.0,
+                    510.0
+                  ],
+                  "cell": [
+                    28,
+                    25
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 94,
+                  "goal": [
+                    21,
+                    26
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 5,
+                  "raw_action": 1,
+                  "reason": "abab-oscillation",
+                  "route_distance_after": 152.0,
+                  "route_distance_before": 148.0,
+                  "waypoint": [
+                    -1.0,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    690.0,
+                    298.0
+                  ],
+                  "before_position": [
+                    690.0,
+                    302.0
+                  ],
+                  "cell": [
+                    34,
+                    14
+                  ],
+                  "controller_action": 1,
+                  "final_action": 1,
+                  "frame": 35,
+                  "goal": [
+                    38,
+                    13
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2
+                  ],
+                  "maze_index": 10,
+                  "raw_action": 4,
+                  "reason": "abab-oscillation",
+                  "route_distance_after": 132.0,
+                  "route_distance_before": 128.0,
+                  "waypoint": [
+                    0.0,
+                    0.4
+                  ]
+                },
+                {
+                  "after_position": [
+                    690.0,
+                    306.0
+                  ],
+                  "before_position": [
+                    690.0,
+                    302.0
+                  ],
+                  "cell": [
+                    34,
+                    15
+                  ],
+                  "controller_action": 1,
+                  "final_action": 2,
+                  "frame": 67,
+                  "goal": [
+                    38,
+                    13
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2
+                  ],
+                  "maze_index": 10,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 124.0,
+                  "route_distance_before": 128.0,
+                  "waypoint": [
+                    0.0,
+                    0.4
+                  ]
+                },
+                {
+                  "after_position": [
+                    690.0,
+                    302.0
+                  ],
+                  "before_position": [
+                    690.0,
+                    298.0
+                  ],
+                  "cell": [
+                    34,
+                    15
+                  ],
+                  "controller_action": 2,
+                  "final_action": 2,
+                  "frame": 100,
+                  "goal": [
+                    38,
+                    12
+                  ],
+                  "legal_actions": [
+                    0,
+                    2
+                  ],
+                  "maze_index": 10,
+                  "raw_action": 3,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 148.0,
+                  "route_distance_before": 152.0,
+                  "waypoint": [
+                    0.0,
+                    0.6
+                  ]
+                },
+                {
+                  "after_position": [
+                    690.0,
+                    306.0
+                  ],
+                  "before_position": [
+                    690.0,
+                    302.0
+                  ],
+                  "cell": [
+                    34,
+                    15
+                  ],
+                  "controller_action": 1,
+                  "final_action": 2,
+                  "frame": 131,
+                  "goal": [
+                    38,
+                    12
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2
+                  ],
+                  "maze_index": 10,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 144.0,
+                  "route_distance_before": 148.0,
+                  "waypoint": [
+                    0.0,
+                    0.4
+                  ]
+                },
+                {
+                  "after_position": [
+                    690.0,
+                    302.0
+                  ],
+                  "before_position": [
+                    690.0,
+                    298.0
+                  ],
+                  "cell": [
+                    34,
+                    15
+                  ],
+                  "controller_action": 2,
+                  "final_action": 2,
+                  "frame": 164,
+                  "goal": [
+                    38,
+                    12
+                  ],
+                  "legal_actions": [
+                    0,
+                    2
+                  ],
+                  "maze_index": 10,
+                  "raw_action": 3,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 148.0,
+                  "route_distance_before": 152.0,
+                  "waypoint": [
+                    0.0,
+                    0.6
+                  ]
+                },
+                {
+                  "after_position": [
+                    690.0,
+                    306.0
+                  ],
+                  "before_position": [
+                    690.0,
+                    302.0
+                  ],
+                  "cell": [
+                    34,
+                    15
+                  ],
+                  "controller_action": 1,
+                  "final_action": 2,
+                  "frame": 195,
+                  "goal": [
+                    38,
+                    12
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2
+                  ],
+                  "maze_index": 10,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 144.0,
+                  "route_distance_before": 148.0,
+                  "waypoint": [
+                    0.0,
+                    0.4
+                  ]
+                }
+              ],
+              "goal_changes": 1780,
+              "guarded_games": 24,
+              "max_actual_blocked_streak": 0,
+              "max_illegal_request_streak": 31,
+              "max_no_progress_frames": 51,
+              "max_recovery_frames": 20,
+              "observed_frames": 20032,
+              "raw_gain_disagreement_frames": 10102,
+              "raw_reverse_frames": 2129,
+              "raw_waypoint_disagreement_frames": 18994,
+              "recovery_games": 5,
+              "recovery_reasons": {
+                "abab-oscillation": 3,
+                "illegal-request-streak": 28,
+                "no-route-progress": 12
+              },
+              "recovery_triggers": 43,
+              "wall_event_games": 2,
+              "waypoint_gain_disagreement_frames": 15499,
+              "waypoint_reverse_frames": 248
+            }
+          },
+          "runner_wins": 21
+        },
+        "chaser_vs_random": {
+          "chaser_wins": 5,
+          "games": 24,
+          "roles": {
+            "chaser": {
+              "abab_events": 18,
+              "abab_games": 4,
+              "abab_with_goal_change": 6,
+              "abab_with_guard_transition": 0,
+              "cell_transitions": 1336,
+              "examples": [
+                {
+                  "after_position": [
+                    670.0,
+                    450.0
+                  ],
+                  "before_position": [
+                    670.0,
+                    450.0
+                  ],
+                  "cell": [
+                    33,
+                    22
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 30,
+                  "goal": [
+                    20,
+                    2
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 0,
+                  "reason": "no-route-progress",
+                  "route_distance_after": 2025.6568542494924,
+                  "route_distance_before": 2024.0,
+                  "waypoint": [
+                    0.0,
+                    -1.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "before_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "cell": [
+                    38,
+                    27
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 82,
+                  "goal": [
+                    19,
+                    2
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 2266.313708498985,
+                  "route_distance_before": 2266.313708498985,
+                  "waypoint": [
+                    0.5,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "before_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "cell": [
+                    38,
+                    27
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 115,
+                  "goal": [
+                    19,
+                    2
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 2259.0,
+                  "route_distance_before": 2259.0,
+                  "waypoint": [
+                    0.5,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "before_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "cell": [
+                    38,
+                    27
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 151,
+                  "goal": [
+                    19,
+                    2
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 2259.0,
+                  "route_distance_before": 2255.0,
+                  "waypoint": [
+                    0.5,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "before_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "cell": [
+                    38,
+                    27
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 201,
+                  "goal": [
+                    17,
+                    2
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 2303.0,
+                  "route_distance_before": 2303.9442719099993,
+                  "waypoint": [
+                    0.5,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "before_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "cell": [
+                    38,
+                    27
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 250,
+                  "goal": [
+                    19,
+                    3
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 2223.9442719099993,
+                  "route_distance_before": 2243.9442719099993,
+                  "waypoint": [
+                    0.5,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "before_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "cell": [
+                    38,
+                    27
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 281,
+                  "goal": [
+                    19,
+                    5
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 2199.0,
+                  "route_distance_before": 2200.6568542494924,
+                  "waypoint": [
+                    0.5,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "before_position": [
+                    760.0,
+                    555.0
+                  ],
+                  "cell": [
+                    38,
+                    27
+                  ],
+                  "controller_action": 0,
+                  "final_action": 0,
+                  "frame": 321,
+                  "goal": [
+                    20,
+                    4
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2,
+                    3
+                  ],
+                  "maze_index": 0,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 2203.9442719099993,
+                  "route_distance_before": 2206.313708498985,
+                  "waypoint": [
+                    0.5,
+                    0.0
+                  ]
+                }
+              ],
+              "goal_changes": 3418,
+              "guarded_games": 24,
+              "max_actual_blocked_streak": 0,
+              "max_illegal_request_streak": 50,
+              "max_no_progress_frames": 51,
+              "max_recovery_frames": 20,
+              "observed_frames": 18571,
+              "raw_gain_disagreement_frames": 15348,
+              "raw_reverse_frames": 236,
+              "raw_waypoint_disagreement_frames": 11700,
+              "recovery_games": 21,
+              "recovery_reasons": {
+                "abab-oscillation": 4,
+                "illegal-request-streak": 144,
+                "no-route-progress": 186
+              },
+              "recovery_triggers": 334,
+              "wall_event_games": 15,
+              "waypoint_gain_disagreement_frames": 13121,
+              "waypoint_reverse_frames": 212
+            },
+            "runner": {
+              "abab_events": 0,
+              "abab_games": 0,
+              "abab_with_goal_change": 0,
+              "abab_with_guard_transition": 0,
+              "cell_transitions": 0,
+              "examples": [],
+              "goal_changes": 439,
+              "guarded_games": 0,
+              "max_actual_blocked_streak": 0,
+              "max_illegal_request_streak": 0,
+              "max_no_progress_frames": 0,
+              "max_recovery_frames": 0,
+              "observed_frames": 0,
+              "raw_gain_disagreement_frames": 0,
+              "raw_reverse_frames": 3031,
+              "raw_waypoint_disagreement_frames": 0,
+              "recovery_games": 0,
+              "recovery_reasons": {},
+              "recovery_triggers": 0,
+              "wall_event_games": 0,
+              "waypoint_gain_disagreement_frames": 0,
+              "waypoint_reverse_frames": 0
+            }
+          },
+          "runner_wins": 19
+        },
+        "route_greedy_vs_runner": {
+          "chaser_wins": 3,
+          "games": 24,
+          "roles": {
+            "chaser": {
+              "abab_events": 0,
+              "abab_games": 0,
+              "abab_with_goal_change": 0,
+              "abab_with_guard_transition": 0,
+              "cell_transitions": 0,
+              "examples": [],
+              "goal_changes": 14594,
+              "guarded_games": 0,
+              "max_actual_blocked_streak": 0,
+              "max_illegal_request_streak": 0,
+              "max_no_progress_frames": 0,
+              "max_recovery_frames": 0,
+              "observed_frames": 0,
+              "raw_gain_disagreement_frames": 0,
+              "raw_reverse_frames": 0,
+              "raw_waypoint_disagreement_frames": 0,
+              "recovery_games": 0,
+              "recovery_reasons": {},
+              "recovery_triggers": 0,
+              "wall_event_games": 0,
+              "waypoint_gain_disagreement_frames": 0,
+              "waypoint_reverse_frames": 0
+            },
+            "runner": {
+              "abab_events": 31,
+              "abab_games": 3,
+              "abab_with_goal_change": 2,
+              "abab_with_guard_transition": 0,
+              "cell_transitions": 14610,
+              "examples": [
+                {
+                  "after_position": [
+                    586.0,
+                    510.0
+                  ],
+                  "before_position": [
+                    590.0,
+                    510.0
+                  ],
+                  "cell": [
+                    29,
+                    25
+                  ],
+                  "controller_action": 0,
+                  "final_action": 3,
+                  "frame": 8,
+                  "goal": [
+                    24,
+                    28
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    3
+                  ],
+                  "maze_index": 4,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 156.0,
+                  "route_distance_before": 160.0,
+                  "waypoint": [
+                    -1.0,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    562.0,
+                    510.0
+                  ],
+                  "before_position": [
+                    558.0,
+                    510.0
+                  ],
+                  "cell": [
+                    28,
+                    25
+                  ],
+                  "controller_action": 4,
+                  "final_action": 4,
+                  "frame": 94,
+                  "goal": [
+                    21,
+                    26
+                  ],
+                  "legal_actions": [
+                    0,
+                    2,
+                    3,
+                    4
+                  ],
+                  "maze_index": 5,
+                  "raw_action": 1,
+                  "reason": "abab-oscillation",
+                  "route_distance_after": 152.0,
+                  "route_distance_before": 148.0,
+                  "waypoint": [
+                    -1.0,
+                    0.0
+                  ]
+                },
+                {
+                  "after_position": [
+                    690.0,
+                    298.0
+                  ],
+                  "before_position": [
+                    690.0,
+                    302.0
+                  ],
+                  "cell": [
+                    34,
+                    14
+                  ],
+                  "controller_action": 1,
+                  "final_action": 1,
+                  "frame": 35,
+                  "goal": [
+                    38,
+                    13
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2
+                  ],
+                  "maze_index": 10,
+                  "raw_action": 4,
+                  "reason": "abab-oscillation",
+                  "route_distance_after": 132.0,
+                  "route_distance_before": 128.0,
+                  "waypoint": [
+                    0.0,
+                    0.4
+                  ]
+                },
+                {
+                  "after_position": [
+                    690.0,
+                    306.0
+                  ],
+                  "before_position": [
+                    690.0,
+                    302.0
+                  ],
+                  "cell": [
+                    34,
+                    15
+                  ],
+                  "controller_action": 1,
+                  "final_action": 2,
+                  "frame": 67,
+                  "goal": [
+                    38,
+                    13
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2
+                  ],
+                  "maze_index": 10,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 124.0,
+                  "route_distance_before": 128.0,
+                  "waypoint": [
+                    0.0,
+                    0.4
+                  ]
+                },
+                {
+                  "after_position": [
+                    690.0,
+                    302.0
+                  ],
+                  "before_position": [
+                    690.0,
+                    298.0
+                  ],
+                  "cell": [
+                    34,
+                    15
+                  ],
+                  "controller_action": 2,
+                  "final_action": 2,
+                  "frame": 100,
+                  "goal": [
+                    38,
+                    12
+                  ],
+                  "legal_actions": [
+                    0,
+                    2
+                  ],
+                  "maze_index": 10,
+                  "raw_action": 3,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 148.0,
+                  "route_distance_before": 152.0,
+                  "waypoint": [
+                    0.0,
+                    0.6
+                  ]
+                },
+                {
+                  "after_position": [
+                    690.0,
+                    306.0
+                  ],
+                  "before_position": [
+                    690.0,
+                    302.0
+                  ],
+                  "cell": [
+                    34,
+                    15
+                  ],
+                  "controller_action": 1,
+                  "final_action": 2,
+                  "frame": 131,
+                  "goal": [
+                    38,
+                    12
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2
+                  ],
+                  "maze_index": 10,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 144.0,
+                  "route_distance_before": 148.0,
+                  "waypoint": [
+                    0.0,
+                    0.4
+                  ]
+                },
+                {
+                  "after_position": [
+                    690.0,
+                    302.0
+                  ],
+                  "before_position": [
+                    690.0,
+                    298.0
+                  ],
+                  "cell": [
+                    34,
+                    15
+                  ],
+                  "controller_action": 2,
+                  "final_action": 2,
+                  "frame": 164,
+                  "goal": [
+                    38,
+                    12
+                  ],
+                  "legal_actions": [
+                    0,
+                    2
+                  ],
+                  "maze_index": 10,
+                  "raw_action": 3,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 148.0,
+                  "route_distance_before": 152.0,
+                  "waypoint": [
+                    0.0,
+                    0.6
+                  ]
+                },
+                {
+                  "after_position": [
+                    690.0,
+                    306.0
+                  ],
+                  "before_position": [
+                    690.0,
+                    302.0
+                  ],
+                  "cell": [
+                    34,
+                    15
+                  ],
+                  "controller_action": 1,
+                  "final_action": 2,
+                  "frame": 195,
+                  "goal": [
+                    38,
+                    12
+                  ],
+                  "legal_actions": [
+                    0,
+                    1,
+                    2
+                  ],
+                  "maze_index": 10,
+                  "raw_action": 4,
+                  "reason": "illegal-request-streak",
+                  "route_distance_after": 144.0,
+                  "route_distance_before": 148.0,
+                  "waypoint": [
+                    0.0,
+                    0.4
+                  ]
+                }
+              ],
+              "goal_changes": 2035,
+              "guarded_games": 24,
+              "max_actual_blocked_streak": 0,
+              "max_illegal_request_streak": 32,
+              "max_no_progress_frames": 51,
+              "max_recovery_frames": 20,
+              "observed_frames": 19190,
+              "raw_gain_disagreement_frames": 9169,
+              "raw_reverse_frames": 1518,
+              "raw_waypoint_disagreement_frames": 18310,
+              "recovery_games": 4,
+              "recovery_reasons": {
+                "abab-oscillation": 2,
+                "illegal-request-streak": 28,
+                "no-route-progress": 17
+              },
+              "recovery_triggers": 47,
+              "wall_event_games": 2,
+              "waypoint_gain_disagreement_frames": 14971,
+              "waypoint_reverse_frames": 249
+            }
+          },
+          "runner_wins": 21
+        }
+      },
+      "sensor_version": "cell-exit-legality-v9"
+    }
+  },
+  "schema_version": 1,
+  "seed": 2026072301
+}
