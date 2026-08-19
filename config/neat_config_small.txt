@@ -1,3 +1,8 @@
+# Small-population regression-test config (pop_size=4).
+# Used only by tests/test_training_loop.py and similar fast regressions;
+# never for production training (see config/neat_config.txt).
+# NOTE: keep this file ASCII-only; neat-python reads it with the locale
+# default encoding.
 [NEAT]
 fitness_criterion     = max
 fitness_threshold     = 10000

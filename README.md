@@ -6,6 +6,8 @@
 
 Windows 推荐 Python 3.12.7 或更新的 3.12 补丁版本。此项目在 Python 3.12.1 上多次遇到解释器原生内存错误，因此训练和评估入口会拒绝 Windows 上低于 3.12.7 的 Python 3.12。
 
+三个 venv 的用途分工：`venv`（Anaconda 3.12.7）是唯一正式环境；`venv312`（CPython 3.12.1，历史故障版本）与 `venv314`（CPython 3.14.0）仅用于 `system-stability/` 多版本稳定性压测对照，不用于训练。2026-08-19 起三个 venv 均不再安装未使用的 NumPy（仓库内无 numpy 引用）。
+
 ```powershell
 python -m venv venv
 venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -80,6 +82,17 @@ runs/<run-id>/
 每个文件先写临时文件、`fsync`，再原子替换。整代文件进入不可变目录后，状态镜像先更新，根 manifest 最后提交。崩溃可能留下未引用的取证目录，但恢复只加载 manifest 指向且 checksum 完整的最后一代；损坏或不兼容 pickle 不会静默加载。
 
 首次全新训练前，旧 `checkpoints/` 会完整复制到 `runs/_legacy/<timestamp>/checkpoints/`，并生成逐文件 SHA-256 清单。源文件不会删除或覆盖。
+
+### 长期归档
+
+`runs/` 是本地忽略目录，需要长期保存训练证据时使用归档工具（只读源目录，不改动 run 内任何文件）：
+
+```powershell
+.\tools\archive_run.ps1 -RunId runner-hof-topology-formal-20260811-v1
+.\tools\archive_run.ps1 -RunId runner-hof-topology-formal-20260811-v1 -Destination F:\training-archive
+```
+
+默认输出到被忽略的 `archives/`，产物为 zip + 逐文件 SHA-256 清单 + zip 自身 sidecar；校验完整性用 `.\tools\archive_run.ps1 -Verify -Zip <zip路径>`。无 `manifest.json` 的目录会被拒绝归档。
 
 ## Checkpoint 选择与评估
 
@@ -161,3 +174,16 @@ route-greedy 生存 50%、random 捕获 100%。self-play 比 v30 的 25% 下限�
 完整门禁为 `286 passed`，`pip check`、`compileall`、`git diff --check` 通过。
 训练与 selection 中仍出现过随机 `0xC0000005` 和不一致的 Python 异常；事务、
 worker gate 与一次性进程已把故障限制在未提交 attempt，但底层系统不稳定性没有根治。
+
+## 2026-08-19 系统稳定性压测与仓库卫生
+
+新增 `system-stability/` 目录：纯标准库解释器压测工具 `stress_system.py` 与多解释器矩阵 `run_matrix.ps1`，用于对 AGENTS.md §13 记录的"对象随机损坏 / access violation"做软件侧取证，不加载任何游戏代码：
+
+```powershell
+.\system-stability\run_matrix.ps1                        # 首轮：3 解释器 × 2 模式 × 2 轮 × 60 秒 × 4 worker
+.\system-stability\run_matrix.ps1 -Rounds 10 -Seconds 300 -Workers 8   # 长时浸泡
+```
+
+首轮矩阵（`system-stability/results/20260819-191912/`）：venv(3.12.7) / venv312(3.12.1) / venv314(3.14.0) × threads/processes 共 6 格全部通过，每轮操作数约 15–50 万，摘要快照逐点一致、无异常退出。压测通过是弱证据（历史故障零星出现在数小时训练中），未复现不代表系统稳定；长时浸泡与判定标准见 `system-stability/README.md`。
+
+仓库卫生：三个 venv 中未使用的 numpy 2.5.1 已卸载；`config/neat_config_small.txt` 注明为小种群回归测试专用；gitignore 的 `disabled/` 垃圾目录已删除；新增 `tools/archive_run.ps1` 长期归档工具；CI 新增 Python 3.13/3.14 实验性 job（`continue-on-error`，仅作可移植性探路）。

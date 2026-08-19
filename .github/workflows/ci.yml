@@ -21,3 +21,27 @@ jobs:
         run: python -m pytest -q
       - name: Compile
         run: python -m compileall -q main.py config src tests
+
+  # 实验性探路：验证代码在新解释器上的可移植性，为未来摆脱
+  # Windows 3.12.7 下限积累证据。失败不阻断 CI，只作观察。
+  test-experimental:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Test
+        env:
+          SDL_VIDEODRIVER: dummy
+        run: python -m pytest -q
+      - name: Compile
+        run: python -m compileall -q main.py config src tests

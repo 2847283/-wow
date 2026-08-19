@@ -132,6 +132,20 @@ reports/2026-08-13-runner-balanced-challenge-v30-final.md
 - 训练与 v30 selection 都出现过随机 access violation / 不一致 Python 异常。每 attempt 证据、Windows worker gate、Job Object、持久重试预算、checksum 和原子 manifest 已限制未提交故障，但底层系统不稳定性仍未根治；
 - 用户取消人工验收的决定继续有效。GUI 只作可选诊断，不以物理键盘或 20 局人工对战阻塞维护或发布。
 
+### 2026-08-19 系统稳定性压测与仓库卫生
+
+新增 `system-stability/` 目录：纯标准库解释器压测工具 `stress_system.py`（类型槽位+影子副本校验、摘要快照比对、faulthandler 看门狗、线程/独立子进程两种模式）与多解释器矩阵 `run_matrix.ps1`。
+
+已验证事实：
+
+- 首轮矩阵 `results/20260819-191912/`：venv(3.12.7)/venv312(3.12.1)/venv314(3.14.0) × threads/processes，2 轮 × 60 秒 × 4 worker 共 6 格全部 pass，每轮操作数约 15–50 万，无异常退出、无转储、摘要快照逐点一致；
+- 压测通过是弱证据：历史故障是在数小时训练中零星出现的，首轮未复现不能证明系统稳定；长时浸泡命令见 `system-stability/README.md`；
+- 三个 venv 中未使用的 numpy 2.5.1 已卸载（含 pip 半卸载遗留的 `~umpy*` 重命名目录），卸载后三个 venv `pip check` 均通过；仓库内无任何 numpy 引用；
+- `config/neat_config_small.txt` 已加注释说明其小种群回归测试专用用途；
+- gitignore 的 `disabled/` 误拷贝垃圾目录已删除；
+- 新增 `tools/archive_run.ps1` 长期归档工具（详见 §14.6），`archives/` 已加入 `.gitignore`；
+- CI 新增 `test-experimental` job（Python 3.13/3.14，`continue-on-error`），仅为新解释器可移植性探路，不阻断门禁。
+
 ## 3. 不可破坏的安全约束
 
 后续 AI 必须遵守以下规则：
@@ -165,9 +179,17 @@ cd "F:\东西\智能体\项目\ai小玩意2"
 - `pygame-ce==2.5.7`
 - `neat-python==2.0.0`
 
-测试依赖独立放在 `requirements-dev.txt`。不要重新加入未使用的 NumPy。
+测试依赖独立放在 `requirements-dev.txt`。不要重新加入未使用的 NumPy。2026-08-19 已验证：三个 venv（`venv`、`venv312`、`venv314`）中的 numpy 2.5.1 均已卸载，仓库内无任何 `import numpy` 引用，卸载后各 venv `pip check` 通过。
 
 Windows 下项目会拒绝低于 3.12.7 的 Python 3.12。终端显示中文乱码不代表源文件损坏；读取文本时显式使用 UTF-8，不要仅因终端乱码就批量重写文件。
+
+三个 venv 的用途分工：
+
+- `venv`：唯一正式环境（Anaconda Python 3.12.7），训练、评估、play/watch、门禁均用它；
+- `venv312`：CPython 3.12.1，历史上反复出现原生内存错误的版本，**只用于** `system-stability/` 多版本稳定性压测对照，不用于训练；
+- `venv314`：CPython 3.14.0（与系统 python 同版），**只用于** `system-stability/` 压测对照，不用于训练。
+
+不要删除或重建 `venv312`/`venv314`，它们是多版本压测矩阵的证据环境。
 
 ## 5. 代码结构与职责
 
@@ -176,6 +198,7 @@ Windows 下项目会拒绝低于 3.12.7 的 Python 3.12。终端显示中文乱�
 | `main.py` | CLI 入口、命令路由、Windows 崩溃弹窗抑制 | 保持参数向后兼容；不要让普通命令绕过安全训练语义 |
 | `config/game_config.py` | 游戏、训练、奖励、Hall of Fame 参数 | 参数变化必须有行为评估，不只看 fitness |
 | `config/neat_config.txt` | 正式 NEAT 网络配置 | 输入数、种群等变化会改变兼容边界和配置哈希 |
+| `config/neat_config_small.txt` | 小种群（pop_size=4）回归测试专用配置，仅供 `tests/test_training_loop.py` 等快速回归使用 | 不得用于正式训练；与正式配置的差异要同步反映在测试预期中 |
 | `src/project_paths.py` | 基于项目文件位置解析路径 | 不得重新依赖当前工作目录 |
 | `src/game_env.py` | 动作、碰撞、胜负和角色遥测 | 保持训练、评估、play 使用同一环境语义 |
 | `src/maze.py` | corridor/rooms/sparse 地图、随机出生、镜像、交换出生 | 保持地图连通且数据集可复现 |
@@ -447,7 +470,7 @@ git status --short --branch
 3. v27 final 的 self-play runner 生存为 22.9%，比当前简化门下限 25% 少一局；route-greedy 生存 50%、random 捕获 100%、self-play blocked30/wall event 为 0。后续若继续优化，必须把 self-play 泛化回退与 route/navigation 改善同时报告。
 4. access violation 仍需系统层证据才能根治；仓库侧只是通过一次性 worker、启动 gate、Job Object、持久 attempt 证据、checksum 和原子 manifest 可靠隔离与恢复。v30 selection 的多次原生退出是最新证据。
 5. 如果 final 后仍要继续行为调参，必须新建 development/selection/final suite 版本与 fresh run；suite v30 final 已泄漏，不能再用于模型选择。
-6. `runs/` 是本地忽略目录。需要长期保存训练证据时，应采用明确的归档方案，而不是把大型 pickle 随意提交到 Git。
+6. `runs/` 是本地忽略目录。需要长期保存训练证据时，使用 `tools/archive_run.ps1` 归档（zip + 逐文件 SHA-256 清单 + zip 自身 sidecar），默认输出到被忽略的 `archives/`；已实测归档/校验/篡改检测和"无 manifest 拒绝"路径。不要把大型 pickle 随意提交到 Git。
 
 ## 15. 后续 AI 的交付格式
 

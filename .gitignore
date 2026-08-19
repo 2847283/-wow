@@ -12,6 +12,12 @@ __pycache__/
 pytest-cache-files-*/
 runs/
 
+# 系统稳定性压测的本地证据
+system-stability/results/
+
+# runs/ 长期归档输出（tools/archive_run.ps1 默认目的地）
+archives/
+
 # 误生成/误拷的本地垃圾，勿提交
 nul
 disabled/
